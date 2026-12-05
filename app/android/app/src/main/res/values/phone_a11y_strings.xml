@@ -2,7 +2,7 @@
 <!-- Strings of the phone-control accessibility service (phone/a11y). Own file so other
      modules' string edits never collide with it. English here, Chinese in values-zh/. -->
 <resources>
-    <string name="phone_a11y_label">DSH Phone Control</string>
+    <string name="phone_a11y_label">Parable Phone Control</string>
     <string name="phone_a11y_description">Works only when you ask DSH to do something on your phone: it reads the text on the current screen (and takes a screenshot when needed), then taps, types and swipes as you ask. Screen content is sent to the DeepSeek model you chose in DSH. While it works, a bar at the top of the screen lets you pause, stop or steer at any time; actions like sending, paying or deleting ask you first. DSH never fills in passwords or verification codes, never pays for you, and never changes system settings or permissions.</string>
     <!-- The control: ball, capsule and card (phone/a11y/OverlayBall.kt, OverlayCapsule.kt); docs/design/phone-overlay.md. -->
     <string name="overlay_ball_running">DSH is using your phone. Tap to expand, hold to stop</string>
@@ -16,7 +16,7 @@
     <string name="overlay_hold_hint">Hold pause or the ball for a second to stop</string>
     <string name="overlay_thought">What DSH is thinking</string>
     <string name="overlay_stop_description">Stop DSH’s actions</string>
-    <string name="overlay_back_description">Back to DSH Go</string>
+    <string name="overlay_back_description">Back to Parable</string>
     <string name="overlay_stop_row">Stop</string>
     <string name="overlay_step">Step %1$d</string>
     <string name="overlay_dsh_working">DSH at work</string>
@@ -30,7 +30,7 @@
     <string name="overlay_unlocks_review">Review</string>
     <string name="overlay_unlock_system">system settings</string>
     <string name="overlay_unlock_secrets">passwords and codes</string>
-    <string name="overlay_unlock_own_app">DSH Go itself</string>
+    <string name="overlay_unlock_own_app">Parable itself</string>
     <string name="overlay_list_separator">", "</string>
     <!-- The ball's screen-reader action that stops the task. -->
     <item type="id" name="overlay_action_stop" />

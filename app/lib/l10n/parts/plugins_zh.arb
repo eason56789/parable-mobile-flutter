@@ -116,7 +116,7 @@
   "pluginsWriteFailed": "没能写入",
   "pluginsHostUnreachable": "没能连上主机",
   "pluginsFileWriteFailed": "没能写入文件",
-  "pluginsProfileTitle": "DSH Go 配置",
+  "pluginsProfileTitle": "Parable 配置",
   "pluginsGistTokenInvalid": "GitHub 令牌无效或没有 Gist 权限",
   "pluginsGistCreateHttpFailed": "没能创建 Gist（HTTP {status}）",
   "@pluginsGistCreateHttpFailed": {
@@ -554,7 +554,7 @@
   "pluginsNotificationsBlocked": "系统已关闭",
   "pluginsTurnedOn": "已开启",
   "pluginsNotifications": "通知",
-  "pluginsNotificationSettingsFailed": "打不开系统设置，请前往「设置 › 应用 › DSH Go › 通知」开启",
+  "pluginsNotificationSettingsFailed": "打不开系统设置，请前往「设置 › 应用 › Parable › 通知」开启",
   "pluginsSystemNotificationsOff": "系统通知已关闭",
   "pluginsBackgroundNoAlerts": "后台运行时收不到任何提醒",
   "pluginsApprovalNotificationsOff": "「等你确认」通知已关闭",
@@ -702,7 +702,7 @@
   "pluginsShareDamaged": "这个分享码不完整或已损坏",
   "pluginsShareFileReadFailed": "没能读取这个文件",
   "pluginsShareOpenFailed": "没能打开这个分享码",
-  "pluginsPluginShareTitle": "DSH Go 插件",
+  "pluginsPluginShareTitle": "Parable 插件",
   "pluginsShareSheetOpenFailed": "没能打开分享",
   "pluginsSavePermissionDenied": "没有存储权限，没能保存",
   "pluginsQrCode": "二维码",
@@ -772,7 +772,7 @@
       }
     }
   },
-  "pluginsRelayCommandInstruction": "经 DSH Remote 中转时仅支持开关插件，请在{host}终端运行：",
+  "pluginsRelayCommandInstruction": "经 Parable Remote 中转时仅支持开关插件，请在{host}终端运行：",
   "@pluginsRelayCommandInstruction": {
     "placeholders": {
       "host": {

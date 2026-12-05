@@ -184,6 +184,15 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dshgo" />
             </intent-filter>
+            <!-- The pairing code Parable prints on the computer:
+                 parable://connect?host=…&port=…&token=… . The phone's own camera
+                 app opens it here, so the host and its token arrive together. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="parable" android:host="connect" />
+            </intent-filter>
             <!-- Opened from a file manager / chat app. (Shared ones come through ShareActivity:
                  one share target, not two.) -->
             <intent-filter>
@@ -376,7 +385,7 @@
             android:name=".phone.background.AdbPairingNotification$Receiver"
             android:exported="false">
             <intent-filter>
-                <action android:name="io.github.ccch1mneyyy.dsh_app.PHONE_ADB_PAIR_CODE" />
+                <action android:name="dev.parable.mobile.PHONE_ADB_PAIR_CODE" />
             </intent-filter>
         </receiver>
 

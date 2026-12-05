@@ -8,6 +8,7 @@ import '../l10n/l10n.dart';
 import '../remote/link_status.dart';
 import '../remote/network_watch.dart';
 import '../remote/relay/relay_backend.dart';
+import '../remote/parable/parable_link.dart';
 import '../remote/ssh/ssh_link.dart';
 import '../remote/ssh/ssh_transport.dart';
 import '../runtime/runtime_bridge.dart';
@@ -16,6 +17,7 @@ import 'workspaces_state.dart';
 import '../runtime/runtime_state.dart';
 import '../usage/usage_stats.dart';
 import 'hosts_state.dart';
+import 'parable_hosts_state.dart';
 import 'permission_default_repair.dart';
 import 'provider_backend.dart';
 import 'provider_keys.dart';
@@ -219,6 +221,24 @@ final hostLinkProvider = Provider.autoDispose.family<HostLink?, HostRef>((ref, h
       _observeRemoteLink(ref, link, host.kind);
       ref.onDispose(() => unawaited(link.close()));
       return link;
+    case HostKind.parable:
+      final key = ref.watch(parableHostsProvider.select((s) => s.byId(host.id)?.connectionKey));
+      if (key == null) return null;
+      final config = ref.read(parableHostsProvider).byId(host.id)!;
+      final hosts = ref.read(parableHostsProvider.notifier);
+      final link = ParableHostLink(
+        config: config,
+        loadToken: () => hosts.loadToken(config.id),
+        kicks: ref.read(networkKicksProvider),
+      );
+      ref.listen(parableHostsProvider.select((s) => s.byId(host.id)), (_, next) {
+        if (next != null && next.connectionKey == link.config.connectionKey) {
+          link.updateConfig(next);
+        }
+      });
+      _observeRemoteLink(ref, link, host.kind);
+      ref.onDispose(() => unawaited(link.close()));
+      return link;
     case HostKind.relay:
       final backend = ref.watch(relayBackendProvider);
       final link = RelayHostLink(
@@ -303,6 +323,7 @@ final hostNameProvider = Provider.autoDispose.family<String?, HostRef>((ref, hos
     HostKind.local => appL10n.commonThisPhone,
     HostKind.ssh => ref.watch(hostsProvider.select((s) => s.sshById(host.id)?.name)),
     HostKind.relay => ref.watch(relayAccountProvider.select((a) => a.value?.hostById(host.id)?.name)) ?? host.name,
+    HostKind.parable => ref.watch(parableHostsProvider.select((s) => s.byId(host.id)?.name)),
   };
 });
 
@@ -607,6 +628,14 @@ AsyncValue<HostConnection?> _connectionForHost(Ref ref, HostRef host) {
       if (!loaded) return ref.watch(hostsProvider.select((s) => s.readError)) ?? const AsyncLoading();
       return ref.watch(remoteConnectionProvider(host));
     case HostKind.relay:
+      return ref.watch(remoteConnectionProvider(host));
+    case HostKind.parable:
+      final known = ref.watch(parableHostsProvider.select((s) => !s.loaded || s.byId(host.id) != null));
+      if (!known) return const AsyncData(null);
+      final loaded = ref.watch(parableHostsProvider.select((s) => s.loaded));
+      if (!loaded) {
+        return ref.watch(parableHostsProvider.select((s) => s.readError)) ?? const AsyncLoading();
+      }
       return ref.watch(remoteConnectionProvider(host));
   }
 }

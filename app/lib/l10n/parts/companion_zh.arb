@@ -1251,7 +1251,7 @@
   },
   "companionNotices": "她会留意你的通知",
   "companionNoticesHint": "你选的 App 来了通知，她看一眼，值得说的才开口",
-  "companionNoticesNeedsAccess": "还差一步：允许 DSH Go 读取通知",
+  "companionNoticesNeedsAccess": "还差一步：允许 Parable 读取通知",
   "companionNoticesAllow": "去授权",
   "companionNoticesApps": "她看哪些 App",
   "companionNoticesAppsEmpty": "开启后收到过通知的 App 会出现在这里",

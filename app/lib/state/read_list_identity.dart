@@ -13,6 +13,7 @@ import '../runtime/runtime_state.dart';
 import 'account_state.dart';
 import 'connection_state.dart';
 import 'hosts_state.dart';
+import 'parable_hosts_state.dart';
 import 'read_list_epoch.dart';
 import 'settings_state.dart';
 
@@ -248,6 +249,22 @@ final readListIdentityProvider = Provider<ReadListIdentity?>((ref) {
         host.id,
         host.fingerprint,
         host.harnessVersion,
+        epoch,
+      ]);
+    case HostKind.parable:
+      final hosts = ref.watch(parableHostsProvider);
+      final host = hosts.byId(selected.id);
+      if (!hosts.loaded || host == null) return null;
+      if (host.id.length > 256 ||
+          host.connectionKey.length > 8192 ||
+          (host.workspace?.length ?? 0) > 4096) {
+        return null;
+      }
+      return ReadListIdentity.of([
+        'parable',
+        host.id,
+        host.connectionKey,
+        host.workspace,
         epoch,
       ]);
   }

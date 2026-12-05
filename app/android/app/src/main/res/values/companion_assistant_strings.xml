@@ -1,5 +1,5 @@
 <resources>
-    <string name="companion_assistant_label">DSH Go Companion</string>
+    <string name="companion_assistant_label">Parable Companion</string>
     <string name="companion_channel">Companion</string>
     <string name="companion_reply">Reply</string>
     <string name="companion_always_here">Always here</string>

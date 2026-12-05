@@ -1,5 +1,5 @@
 name: dsh_app
-description: "DSH — DeepSeek Harness on your phone"
+description: "Parable — the phone client for the Parable harness"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -58,6 +58,8 @@ dependencies:
   url_launcher: ^6.3.3
   dsh_client:
     path: ../packages/dsh_client
+  parable_client:
+    path: ../packages/parable_client
   dsh_remote:
     path: ../packages/dsh_remote
   dsh_tavern:

@@ -4,13 +4,13 @@
   "phoneTaskEndedResult": "Task ended · View result",
   "phoneBackgroundGuideTitle": "Confirmations and return",
   "phoneBackgroundGuideSubtitle": "See confirmations and task results in time",
-  "phoneBackgroundGuideBody": "When your approval is needed, a DSH Go card pops up; otherwise it sends a notification or switches back to the app.\n\nAllow phone-control notifications and pop-up alerts in system settings.",
-  "phoneBackgroundOemHint": "In DSH Go's system permissions, allow “Display pop-up windows in the background” (if available; names vary by phone) so the app can return automatically.",
-  "phoneBackgroundReturnHint": "If the app doesn't return when done, tap “Task complete · View result”. If notifications or background pop-ups are blocked, switch back to DSH Go manually.",
+  "phoneBackgroundGuideBody": "When your approval is needed, a Parable card pops up; otherwise it sends a notification or switches back to the app.\n\nAllow phone-control notifications and pop-up alerts in system settings.",
+  "phoneBackgroundOemHint": "In Parable's system permissions, allow “Display pop-up windows in the background” (if available; names vary by phone) so the app can return automatically.",
+  "phoneBackgroundReturnHint": "If the app doesn't return when done, tap “Task complete · View result”. If notifications or background pop-ups are blocked, switch back to Parable manually.",
   "phoneBackgroundGotIt": "Got it",
   "phoneBackgroundOpenSettings": "Open system settings",
   "phoneBackgroundNotificationBlocked": "Allow pop-up alerts for phone-control notifications",
-  "phonePrivilegedUpgrade": "This version doesn't support that privileged channel. Update DSH Go.",
+  "phonePrivilegedUpgrade": "This version doesn't support that privileged channel. Update Parable.",
   "phonePrivilegedSui": "Sui",
   "phonePrivilegedRoot": "Root",
   "phonePrivilegedSuiDescription": "Uses the Sui module interface; asks for permission only when you tap.",
@@ -21,6 +21,6 @@
   "phonePrivilegedGrantSui": "Grant with Sui",
   "phonePrivilegedGrantSuiPermission": "Authorize Sui, then grant",
   "phonePrivilegedSuggested": "Suggested",
-  "phonePrivilegedRootRiskTitle": "Give DSH Go root access?",
-  "phonePrivilegedRootRiskBody": "Magisk, KernelSU, or APatch will prompt you. Once allowed, DSH Go runs its background service as root.\n\nIt auto-renews after a disconnect or restart only if “Keep root channel” is on."
+  "phonePrivilegedRootRiskTitle": "Give Parable root access?",
+  "phonePrivilegedRootRiskBody": "Magisk, KernelSU, or APatch will prompt you. Once allowed, Parable runs its background service as root.\n\nIt auto-renews after a disconnect or restart only if “Keep root channel” is on."
 }

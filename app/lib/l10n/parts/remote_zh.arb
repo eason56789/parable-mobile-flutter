@@ -38,7 +38,7 @@
   "remoteErrHostNotInAccount": "账号下找不到这台主机",
   "remoteHostFallback": "这台主机",
   "remoteErrHostOffline": "主机现在不在线",
-  "remoteErrHostRemoved": "{name} 已不在你的 DSH Remote 账号下",
+  "remoteErrHostRemoved": "{name} 已不在你的 Parable Remote 账号下",
   "@remoteErrHostRemoved": {
     "placeholders": {
       "name": {
@@ -46,13 +46,13 @@
       }
     }
   },
-  "remoteErrRelaySignInExpired": "DSH Remote 登录已失效",
+  "remoteErrRelaySignInExpired": "Parable Remote 登录已失效",
   "remoteErrIdentityKeyChanged": "主机身份密钥和上次不一致",
   "remoteErrIdentityUnconfirmed": "还没有确认主机身份指纹",
   "remoteErrConnectionReplaced": "远程连接已被替换",
   "remoteErrHostRejected": "主机拒绝了连接",
-  "remoteErrHostNotOwned": "主机不在你的 DSH Remote 账号下",
-  "remoteErrUpdateNeeded": "版本不匹配，请更新 DSH Go 和主机上的远程插件",
+  "remoteErrHostNotOwned": "主机不在你的 Parable Remote 账号下",
+  "remoteErrUpdateNeeded": "版本不匹配，请更新 Parable 和主机上的远程插件",
   "remoteErrVersionIncompatible": "主机上的 DSH 或远程插件需要更新",
   "remoteErrSignInTimeout": "登录超时",
   "remoteSignInCancelled": "已取消登录",
@@ -577,10 +577,10 @@
       }
     }
   },
-  "remoteRelaySwitchWarning": "DSH Remote 一次只连一台主机，切换会断开上一台",
+  "remoteRelaySwitchWarning": "Parable Remote 一次只连一台主机，切换会断开上一台",
   "remoteConnectComputer": "连接电脑或服务器",
   "remoteManageHosts": "管理远程主机",
-  "remoteConnectionMethods": "通过 SSH 或 DSH Remote",
+  "remoteConnectionMethods": "通过 SSH 或 Parable Remote",
   "remoteRelayLoginRequired": "填写服务器地址、邮箱和密码",
   "remoteErrSignIn": "没能登录",
   "remoteSelfHostedServer": "自建服务器",
@@ -654,9 +654,9 @@
   "remoteErrHostsRetry": "没能获取主机列表 · 轻点重试",
   "remoteNoHosts": "还没有主机",
   "remoteRelaySetupHelp": "在主机的 DSH 里装好远程插件并登录",
-  "remoteRelaySignOutTitle": "退出 DSH Remote？",
+  "remoteRelaySignOutTitle": "退出 Parable Remote？",
   "remoteRelaySignOutBody": "将从账号移除这台手机；主机上的 DSH 和对话不受影响，随时可重登。",
-  "remoteRelaySignInTitle": "登录 DSH Remote",
+  "remoteRelaySignInTitle": "登录 Parable Remote",
   "remoteRelaySignInHelp": "无需配置网络，连接端到端加密",
   "remoteBrowserSignIn": "在浏览器中登录",
   "remoteSignInWithProvider": "使用 {provider} 登录",

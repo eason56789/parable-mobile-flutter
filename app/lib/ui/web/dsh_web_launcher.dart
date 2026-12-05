@@ -7,6 +7,7 @@ import '../../remote/ssh/ssh_link.dart';
 import '../../state/android_features.dart';
 import '../../state/connection_state.dart';
 import '../../state/hosts_state.dart';
+import '../../state/parable_hosts_state.dart';
 import '../../state/plugins_state.dart' show installedPluginsProvider;
 import '../../state/read_list_identity.dart';
 import '../../state/remote_web_state.dart';
@@ -87,6 +88,15 @@ final dshWebAccessProvider = Provider.autoDispose<DshWebAccess>((ref) {
         return NoDshWeb(appL10n.webConnectHostFirst(name));
       }
       return SshDshWeb(localWebUri('http://127.0.0.1:$port', token), name);
+    case HostKind.parable:
+      // Parable serves its own web UI at its base URL; the token logs it in.
+      final config = ref.watch(parableHostsProvider.select((s) => s.byId(host.id)));
+      if (config == null) return NoDshWeb(appL10n.commonConnectionFailed);
+      final token = ref.watch(parableHostTokenProvider(host.id)).value;
+      if (token == null || token.isEmpty) {
+        return NoDshWeb(appL10n.webConnectHostFirst(config.name));
+      }
+      return SshDshWeb(localWebUri(config.baseUrl, token), config.name);
   }
 });
 

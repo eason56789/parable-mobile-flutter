@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "title": { "en": "DSH Go plugin market", "zh": "DSH Go 插件市场" },
+  "title": { "en": "Parable plugin market", "zh": "Parable 插件市场" },
   "description": { "en": "Plugins checked for DSH Go", "zh": "为 DSH Go 检查过的插件" },
   "metadata": {
     "categories": {

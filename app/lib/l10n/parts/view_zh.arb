@@ -677,7 +677,7 @@
   "viewTipImageZoom": "看图时双击放大、双指缩放，长按可以保存",
   "viewTipQueuedRecall": "排队中的消息可以撤回到输入框再改",
   "viewTipKeyboard": "接了键盘：Ctrl+Enter 发送，连按两次 Esc 停止",
-  "viewTipShareIn": "从别的 App 分享文字或图片给 DSH Go，直接开新对话",
+  "viewTipShareIn": "从别的 App 分享文字或图片给 Parable，直接开新对话",
   "viewTipShareSelect": "分享对话时长按再滑动，可以一次选中多条消息",
   "viewTipChartDrag": "回复里的图表可以左右拖动，看每个点的数值",
   "viewTipCopyPath": "改动卡里长按某个文件，可以复制它的路径",
@@ -847,7 +847,7 @@
       }
     }
   },
-  "viewContinueHeader": "> 分享的 DSH Go 对话 · {value}\n",
+  "viewContinueHeader": "> 分享的 Parable 对话 · {value}\n",
   "@viewContinueHeader": {
     "placeholders": {
       "value": {
@@ -884,7 +884,7 @@
   "viewShareNoPermission": "没有存储权限，没能保存",
   "viewShareOpenFailed": "没能打开分享",
   "viewShareLinkFailed": "没能生成链接，稍后再试",
-  "viewShareLinkText": "「{first}」· DSH Go 对话\n{second}",
+  "viewShareLinkText": "「{first}」· Parable 对话\n{second}",
   "@viewShareLinkText": {
     "placeholders": {
       "first": {
@@ -912,7 +912,7 @@
       }
     }
   },
-  "viewShareFileHint": "在 DSH Go 里回放、接着聊",
+  "viewShareFileHint": "在 Parable 里回放、接着聊",
   "viewShareWebHint": "任何浏览器都能打开，不用联网",
   "viewShareMarkdownHint": "纯文本，随处可读",
   "viewShareLinkHint": "端到端加密，服务器看不到内容",
@@ -995,8 +995,8 @@
   "viewTemplateGlass": "玻璃",
   "viewTemplateCard": "卡片",
   "viewShareProjectQr": "项目主页二维码",
-  "viewShareBrandLine": "手机上的 DSH · 扫码获取",
-  "viewShareBrandLineNoQr": "手机上的 DSH",
+  "viewShareBrandLine": "手机上的 Parable · 扫码获取",
+  "viewShareBrandLineNoQr": "手机上的 Parable",
   "viewShareSteps": "{count} 步",
   "@viewShareSteps": {
     "placeholders": {

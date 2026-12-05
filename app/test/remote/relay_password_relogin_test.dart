@@ -16,7 +16,7 @@ import 'support/fake_relay.dart';
 
 const _server = 'https://relay.example.com';
 const _host = HostRef.relay('mac', name: 'Mac');
-const _expired = HostLinkError(HostLinkErrorKind.notLoggedIn, 'DSH Remote 登录已失效');
+const _expired = HostLinkError(HostLinkErrorKind.notLoggedIn, 'Parable Remote 登录已失效');
 
 class _PasswordBackend extends FakeRelayBackend {
   _PasswordBackend(String? provider)

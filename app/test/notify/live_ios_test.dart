@@ -17,7 +17,7 @@ LiveActivity _activity(LiveKind kind, {PetTarget target = _target}) => LiveActiv
   title: 'Private conversation',
   text: '正在思考',
   chip: '思考中',
-  publicText: 'DSH 正在干活',
+  publicText: 'Parable 正在干活',
   mood: PetStateName.thinking,
   target: target,
 );

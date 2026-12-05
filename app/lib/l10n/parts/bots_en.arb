@@ -445,7 +445,7 @@
     }
   },
   "botsMobileUnsupportedTitle": "DS Bot isn't on mobile yet",
-  "botsMobileApiRequired": "Use it in DSH Web for now",
-  "botsMobileApiMissing": "Not on mobile yet. Use it in DSH Web for now",
+  "botsMobileApiRequired": "Use it in Parable Web for now",
+  "botsMobileApiMissing": "Not on mobile yet. Use it in Parable Web for now",
   "botsCreationConnectionChanged": "The connection changed. Reopen this form to create on the current host."
 }

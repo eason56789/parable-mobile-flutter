@@ -1,5 +1,5 @@
 // 插件详情 › 网页版界面 (docs/design/plugin-ui-v3.md §3.5): where a plugin's web
-// part lives that the app has no seat for, each a way to DSH Web. Goldens
+// part lives that the app has no seat for, each a way to Parable Web. Goldens
 // (light + dark) and behaviour. Regenerate with
 // `flutter test --update-goldens test/plugins/seats/plugin_web_places_test.dart`.
 
@@ -81,7 +81,7 @@ void main() {
       },
     );
 
-    test('without the occupancy table one row for the whole web part; without DSH Web or a browser half, none', () {
+    test('without the occupancy table one row for the whole web part; without Parable Web or a browser half, none', () {
       expect(pluginWebPlaces(seatInventory(tier: ClientInventoryTier.boot), probe), [WebPlace.unknown]);
       expect(
         pluginWebPlaces(
@@ -114,7 +114,7 @@ void main() {
           probe,
         ),
         isEmpty,
-        reason: 'a switched-off plugin shows nothing in DSH Web either',
+        reason: 'a switched-off plugin shows nothing in Parable Web either',
       );
     });
 
@@ -143,7 +143,7 @@ void main() {
   });
 
   group('section', () {
-    testWidgets('rows open DSH Web where the place is', (tester) async {
+    testWidgets('rows open Parable Web where the place is', (tester) async {
       await _openProbe(tester, seatInventory(occupancy: _spread));
       final section = find.byKey(const ValueKey('plugin-web-places'));
       await tester.scrollUntilVisible(section, 200, scrollable: find.byType(Scrollable).last);

@@ -51,6 +51,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../state/sessions_state.dart' show currentSessionProvider;
 import '../ui/share_hosted/hosted_link_host.dart' show registerHostedLinks;
 import 'page_links.dart' show pageLinkResolverProvider, registerPageLinks;
+import 'parable_links.dart' show parableLinkScheme, registerParableLinks;
 import 'plugin_links.dart' show registerPluginLinks;
 
 import '../l10n/l10n.dart';
@@ -257,13 +258,19 @@ class LinkRouter {
   }
 
   void _flush() {
-    if (context == null || _pending.isEmpty) return;
+    if (_pending.isEmpty) return;
     final now = List.of(_pending);
     _pending.clear();
     for (final uri in now) {
       final handler = _handlerFor(uri);
       if (handler != null) {
+        // A handler that needs no UI (the Parable pairing link) runs even
+        // before the home shell is on screen: the phone may have been
+        // cold-started by the link itself.
         unawaited(_run(uri, handler));
+      } else if (context == null) {
+        // Nothing to show an unhandled link on yet: keep waiting.
+        _pending.add(uri);
       } else if (_settled || !_canWait(uri)) {
         _finishSharedFile(uri);
         _unhandled(uri);
@@ -271,9 +278,12 @@ class LinkRouter {
         _pending.add(uri);
       }
     }
-    // A timer only while something waits: an idle router leaves no timer behind.
-    if (_pending.isNotEmpty && !_settled) {
-      _graceTimer ??= Timer(grace - _since!.elapsed, () {
+    // A timer only while something waits: an idle router leaves no timer
+    // behind. The clock starts at the first attach, so before that the wait
+    // has no deadline (the shell is still coming up).
+    if (_pending.isNotEmpty && !_settled && _since != null) {
+      final remaining = grace - _since!.elapsed;
+      _graceTimer ??= Timer(remaining.isNegative ? Duration.zero : remaining, () {
         _graceOver = true;
         _flush();
       });
@@ -285,7 +295,8 @@ class LinkRouter {
 
   LinkHandler? _handlerFor(Uri uri) {
     switch (uri.scheme.toLowerCase()) {
-      case appLinkScheme || 'https' || 'http':
+      // `parable` is Parable's own pairing link (the computer's QR code).
+      case appLinkScheme || 'https' || 'http' || parableLinkScheme:
         for (final route in _routes) {
           if (route.matches(uri)) return route.handle;
         }
@@ -301,7 +312,7 @@ class LinkRouter {
   }
 
   static bool _canWait(Uri uri) => switch (uri.scheme.toLowerCase()) {
-    appLinkScheme || 'https' || 'http' || 'file' => true,
+    appLinkScheme || 'https' || 'http' || 'file' || parableLinkScheme => true,
     _ => false,
   };
 
@@ -362,6 +373,7 @@ class _LinkHostState extends ConsumerState<LinkHost> {
   late final VoidCallback _offHosted;
   late final VoidCallback _offPlugins;
   late final VoidCallback _offPages;
+  late final VoidCallback _offParable;
 
   @override
   void initState() {
@@ -371,6 +383,8 @@ class _LinkHostState extends ConsumerState<LinkHost> {
     _offHosted = registerHostedLinks(_router);
     // A plugin's page in the official market: its detail sheet.
     _offPlugins = registerPluginLinks(_router);
+    // `parable://connect?…`: the pairing code Parable prints on the computer.
+    _offParable = registerParableLinks(_router, ProviderScope.containerOf(context, listen: false));
     // `dshgo://open/<page>`: the guide's links to the app's own pages.
     _offPages = registerPageLinks(
       _router,
@@ -393,6 +407,7 @@ class _LinkHostState extends ConsumerState<LinkHost> {
     _offHosted();
     _offPlugins();
     _offPages();
+    _offParable();
     _router.detach(context);
     super.dispose();
   }

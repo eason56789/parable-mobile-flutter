@@ -98,7 +98,7 @@
   "speechCallEnded": "Call ended",
   "speechCallEndPermission": "No microphone permission",
   "speechCallEndMicrophone": "The microphone is busy or can't be opened",
-  "speechCallEndNoRecognizerSignedIn": "Can't recognize call audio: your signed-in account can't pay for DeepSeek speech on this connection (older DSH or via DSH Remote).\n\nAdd a DeepSeek API key in Settings, or download the voice model in Settings › Voice.",
+  "speechCallEndNoRecognizerSignedIn": "Can't recognize call audio: your signed-in account can't pay for DeepSeek speech on this connection (older DSH or via Parable Remote).\n\nAdd a DeepSeek API key in Settings, or download the voice model in Settings › Voice.",
   "speechCallEndNoRecognizer": "Calls need speech recognition: sign in to DeepSeek, add an API key, or download the voice model.",
   "speechCallEndBackground": "Calls end when the app goes to the background",
   "speechCallEndFailed": "Recording failed; the call has ended",

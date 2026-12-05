@@ -1,4 +1,4 @@
-// The open bridge on DSH Web's Plugins page (assets/web/dsh_web_open.js),
+// The open bridge on Parable Web's Plugins page (assets/web/dsh_web_open.js),
 // run under node against a model of DSH 0.2.1-rc.4's page
 // (test/web/support/plugins_page_harness.mjs): how it finds a plugin's
 // card, and that an open never outstays its welcome — bounded in time, only

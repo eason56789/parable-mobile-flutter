@@ -37,9 +37,9 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
              secrets: _Secrets(secrets),
              serverUrl: serverUrl,
              deviceName: switch (Platform.operatingSystem) {
-               'ohos' => 'DSH App (HarmonyOS)',
-               'ios' => 'DSH App (iOS)',
-               _ => 'DSH App (Android)',
+               'ohos' => 'Parable (HarmonyOS)',
+               'ios' => 'Parable (iOS)',
+               _ => 'Parable (Android)',
              },
              platform: 'dsh-app-android',
              clientVersion: clientVersion,

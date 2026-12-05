@@ -1197,7 +1197,7 @@
   },
   "companionNotices": "She keeps an eye on your notifications",
   "companionNoticesHint": "When an app you pick gets a notification, she takes a look and only speaks up if it matters",
-  "companionNoticesNeedsAccess": "One more step: let DSH Go read notifications",
+  "companionNoticesNeedsAccess": "One more step: let Parable read notifications",
   "companionNoticesAllow": "Allow",
   "companionNoticesApps": "Apps she looks at",
   "companionNoticesAppsEmpty": "Once this is on, apps that send you notifications show up here",

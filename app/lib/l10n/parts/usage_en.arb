@@ -1,9 +1,9 @@
 {
   "usageStatsTitle": "Send anonymous usage stats",
-  "usageStatsSection": "Improve DSH Go",
+  "usageStatsSection": "Improve Parable",
   "usageStatsFooter": "Covers only dsh-go feature counts, token usage, and device/version info—no chats, cards, files, or accounts. Does not control Google ML Kit SDK.",
   "usageNoticeBody": "No chats or personal info.\nTurn off anytime.",
-  "usageUpgradeNotice": "New: anonymous usage stats to help improve DSH Go.\nNo chats or personal info.",
+  "usageUpgradeNotice": "New: anonymous usage stats to help improve Parable.\nNo chats or personal info.",
   "usageV4Welcome": "Daily feature and token summaries. No chats. Turn off anytime.",
   "usageV4Notice": "Daily summaries of feature usage, token counts, and crashes. No chats.",
   "usageUpgradeLearn": "Learn more",

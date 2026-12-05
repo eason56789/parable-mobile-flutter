@@ -17,6 +17,18 @@ const sansFamily = 'Roboto';
 
 bool _loaded = false;
 
+/// Loads one font file under each of [families].
+Future<void> face(String path, List<String> families) async {
+  final file = File(path);
+  if (!file.existsSync()) {
+    throw StateError('Test font missing: $path');
+  }
+  final bytes = file.readAsBytesSync();
+  for (final family in families) {
+    await loadFontFromList(bytes, fontFamily: family);
+  }
+}
+
 /// Loads the app icons (DshIcons), Material Icons, JetBrains Mono and Noto Sans
 /// CJK. Strict: a missing font fails the run rather than quietly drawing the
 /// test engine's boxes.
@@ -27,17 +39,6 @@ Future<void> loadTestFonts() async {
       Platform.environment['FLUTTER_ROOT'] ??
       File(Platform.resolvedExecutable).parent.parent.parent.parent.parent.parent.path;
   final material = '$flutterRoot/bin/cache/artifacts/material_fonts';
-
-  Future<void> face(String path, List<String> families) async {
-    final file = File(path);
-    if (!file.existsSync()) {
-      throw StateError('Test font missing: $path');
-    }
-    final bytes = file.readAsBytesSync();
-    for (final family in families) {
-      await loadFontFromList(bytes, fontFamily: family);
-    }
-  }
 
   await face('$material/MaterialIcons-Regular.otf', const ['MaterialIcons']);
   await face('assets/fonts/DshIcons.ttf', const ['DshIcons']);
@@ -50,9 +51,39 @@ Future<void> loadTestFonts() async {
   // test engine would answer with its box font for part of CJK: regular and bold for those.
   const sans = [sansFamily, cjkFamily];
   const aliases = [...sans, 'monospace', 'Noto Sans Mono CJK SC'];
+  if (await _loadNoto(fontDir, sans, aliases)) return;
+  // No Noto CJK on this machine (Windows ships MS YaHei instead): fall back to
+  // it so the suite runs off a Linux box too. The glyph shapes differ, so
+  // golden tests still need the real Noto — but the geometry and logic
+  // tests, which are the ones that fail loudly on a missing font, work.
+  await _loadWindowsCjk(sans, aliases);
+}
+
+/// Loads the three Noto CJK faces; false when they are not there.
+Future<bool> _loadNoto(String fontDir, List<String> sans, List<String> aliases) async {
+  final light = File('$fontDir/NotoSansCJK-Light.ttc');
+  if (!light.existsSync()) return false;
   await face('$fontDir/NotoSansCJK-Light.ttc', sans);
   await face('$fontDir/NotoSansCJK-Regular.ttc', aliases);
   await face('$fontDir/NotoSansCJK-Bold.ttc', aliases);
+  return true;
+}
+
+/// Windows' own CJK font, as a stand-in for Noto.
+Future<void> _loadWindowsCjk(List<String> sans, List<String> aliases) async {
+  // Forward slashes: Dart's File takes them on Windows, and a backslash in a
+  // Dart string would start an escape (`\m` is just `m`).
+  const dir = 'C:/Windows/Fonts';
+  final regular = File('$dir/msyh.ttc');
+  if (!regular.existsSync()) {
+    throw StateError(
+      'No CJK font for the tests: put NotoSansCJK-{Light,Regular,Bold}.ttc in the '
+      'font directory, or set DSH_TEST_FONT_DIR. On Windows, MS YaHei (msyh.ttc) is used.',
+    );
+  }
+  await face('$dir/msyh.ttc', aliases);
+  await face('$dir/msyhbd.ttc', aliases);
+  await face('$dir/msyhl.ttc', sans);
 }
 
 /// [theme] with a family named on every component text style built from the

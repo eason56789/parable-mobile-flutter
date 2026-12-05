@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
+import '../../remote/parable/parable_host_config.dart';
 import '../../remote/relay/relay_backend.dart';
 import '../../runtime/local_footprint.dart';
 import '../../runtime/runtime_state.dart';
@@ -12,6 +13,7 @@ import '../../state/account_api.dart' show AccountProfile;
 import '../../state/app_info.dart';
 import '../../state/connection_state.dart';
 import '../../state/hosts_state.dart';
+import '../../state/parable_hosts_state.dart';
 import '../account/account_widgets.dart' show AccountAvatar;
 import '../common/app_dialog.dart';
 import '../common/ask_ai.dart';
@@ -23,6 +25,7 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import '../web/web_view_page.dart';
 import 'host_key_dialog.dart';
+import 'parable_host_form.dart';
 import 'host_status.dart';
 import 'link_progress.dart';
 import 'network_details_sheet.dart';
@@ -132,10 +135,22 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
     if (nothingHere && ref.read(activeHostProvider).isLocal) await _use(HostRef.ssh(saved.id));
   }
 
+  /// Adds a Parable host and connects to it right away.
+  Future<void> _addParable() async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const ParableHostFormPage()),
+    );
+    if (saved != true || !mounted) return;
+    final hosts = ref.read(parableHostsProvider).hosts;
+    if (hosts.isEmpty) return;
+    await _use(HostRef.parable(hosts.last.id));
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final ssh = ref.watch(hostsProvider.select((s) => s.ssh));
+    final parable = ref.watch(parableHostsProvider.select((s) => s.hosts));
     final readFailed = ref.watch(hostsProvider.select((s) => s.readError != null));
     final active = ref.watch(activeHostProvider);
     final (signedIn, refreshing) = ref.watch(
@@ -158,6 +173,26 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
         const _AccountCard(),
         _ActiveCard(active: active),
         if (signedIn) _RelayHostsSection(onUse: (h) => unawaited(_use(h)), onOffline: _useOffline),
+        SettingsSection(
+          title: 'Parable 主机',
+          footer: const Text('在电脑上运行 Parable 后，用它的地址和令牌连接。'),
+          children: [
+            for (final h in parable)
+              _ParableRow(
+                config: h,
+                active: active == HostRef.parable(h.id),
+                onTap: () => unawaited(_use(HostRef.parable(h.id))),
+                onEdit: () => push(ParableHostFormPage(existing: h)),
+              ),
+            SettingsTile(
+              icon: AppIcons.add,
+              tinted: false,
+              title: '添加 Parable',
+              subtitle: parable.isEmpty ? '添加电脑上运行的 Parable' : null,
+              onTap: () => unawaited(_addParable()),
+            ),
+          ],
+        ),
         SettingsSection(
           title: l10n.remoteSshHosts,
           footer: Text(l10n.remoteSshRequirements),
@@ -247,7 +282,7 @@ class _AccountCard extends ConsumerWidget {
       final available = ref.watch(relayBackendProvider).available;
       final server = account.server;
       return SettingsSection(
-        title: 'DSH Remote',
+        title: 'Parable Remote',
         // The credit's link takes taps in the margin below it, so it carries it.
         margin: available ? RelayCredit.sectionMargin : kSettingsGroupMargin,
         footer: available
@@ -265,7 +300,7 @@ class _AccountCard extends ConsumerWidget {
       title: Text(user.displayName),
       subtitle: Text(
         [
-          'DSH Remote',
+          'Parable Remote',
           if (user.provider case final p?) _providerName(p),
           // A self-hosted server is worth naming; the official one goes without.
           if (account.server.isNotEmpty && account.server != 'dsh.r2049.cn') account.server,
@@ -526,6 +561,38 @@ class _SshRow extends ConsumerWidget {
   }
 }
 
+/// A saved Parable host.
+class _ParableRow extends ConsumerWidget {
+  const _ParableRow({required this.config, required this.active, required this.onTap, required this.onEdit});
+
+  final ParableHostConfig config;
+  final bool active;
+  final VoidCallback onTap;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final view = active ? watchHostStatus(ref, HostRef.parable(config.id)) : null;
+    return Semantics(
+      selected: active,
+      inMutuallyExclusiveGroup: true,
+      child: SettingsTile(
+        icon: hostKindIcon(HostKind.parable),
+        tinted: false,
+        title: config.name,
+        subtitle: config.baseUrl,
+        onTap: onTap,
+        value: view == null ? null : _HostState(view),
+        trailing: _EdgeIconButton(
+          icon: const Icon(AppIcons.configure, size: 20),
+          tooltip: context.l10n.commonEdit,
+          onPressed: onEdit,
+        ),
+      ),
+    );
+  }
+}
+
 // ── DSH Remote hosts ─────────────────────────────────────────────────────────
 
 /// The signed-in account's hosts (the account itself is [_AccountCard]).
@@ -542,7 +609,7 @@ class _RelayHostsSection extends ConsumerWidget {
     final active = ref.watch(activeHostProvider);
     final notifier = ref.read(relayAccountProvider.notifier);
     return SettingsSection(
-      title: 'DSH Remote',
+      title: 'Parable Remote',
       footer: account.hostsFailed && account.hosts.isNotEmpty
           ? Text(l10n.remoteErrRefreshHosts, style: TextStyle(color: DshColors.of(context).danger))
           : account.hosts.length > 1

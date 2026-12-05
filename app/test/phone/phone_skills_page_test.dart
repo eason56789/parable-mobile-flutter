@@ -425,7 +425,7 @@ void main() {
       ..results['skills.accept'] = _skill();
     await pumpPhone(tester, const PhoneSkillsPage(drafts: true), native: native);
     expect(find.text('待确认 1'), findsOneWidget);
-    expect(find.text('DSH 学会了一个新做法'), findsOneWidget);
+    expect(find.text('Parable 学会了一个新做法'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('phone-skill-draft-accept')));
     await settlePhone(tester);
     expect(native.calls.where((c) => c.method == 'skills.accept'), hasLength(1));

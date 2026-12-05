@@ -13,7 +13,7 @@ import '../support/harness.dart';
 String j(Object json) => jsonEncode(json);
 
 /// A build report: figures, a table, progress, a warning, and two parts the
-/// app leaves to DSH Web.
+/// app leaves to Parable Web.
 final report = j({
   'title': '本周构建',
   'items': [

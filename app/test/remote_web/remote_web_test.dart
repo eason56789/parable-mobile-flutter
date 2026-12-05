@@ -40,7 +40,7 @@ class _RelayActive extends ActiveHostController {
 }
 
 /// 网页版 as every native entry opens it ([openDshWeb]): nothing watches the
-/// active host's DSH Web before the tap.
+/// active host's Parable Web before the tap.
 class _Opener extends ConsumerWidget {
   const _Opener();
 

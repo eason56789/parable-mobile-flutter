@@ -17,6 +17,8 @@ import 'l10n/l10n.dart';
 import 'performance/performance_state.dart';
 import 'performance/refresh_rate.dart';
 import 'remote/remote_background.dart';
+import 'links/app_links.dart';
+import 'links/parable_links.dart';
 import 'state/app_info.dart';
 import 'state/appearance_state.dart';
 import 'state/locale_state.dart';
@@ -289,7 +291,45 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
           ),
         );
       },
-      home: widget.home ?? const RootGate(),
+      home: widget.home ?? const ParableLinkHost(child: RootGate()),
     );
   }
+}
+
+/// The app's link host, mounted above the shell.
+///
+/// The shell mounts its own [LinkHost] for the pages it owns, but a Parable
+/// pairing link can arrive while the app is still on the splash (the local
+/// runtime is missing — Parable is always a remote host), so the pairing
+/// handler is registered here, where it survives every route.
+class ParableLinkHost extends ConsumerStatefulWidget {
+  const ParableLinkHost({super.key, required this.child});
+
+  /// The app's own root (the gate that picks the route).
+  final Widget child;
+
+  @override
+  ConsumerState<ParableLinkHost> createState() => _ParableLinkHostState();
+}
+
+class _ParableLinkHostState extends ConsumerState<ParableLinkHost> {
+  VoidCallback? _off;
+
+  @override
+  void initState() {
+    super.initState();
+    _off = registerParableLinks(
+      ref.read(linkRouterProvider),
+      ProviderScope.containerOf(context, listen: false),
+    );
+  }
+
+  @override
+  void dispose() {
+    _off?.call();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

@@ -104,7 +104,7 @@
       }
     }
   },
-  "plugslotsIssueNeedsApp": "需要 DSH Go {version} 或更新版本",
+  "plugslotsIssueNeedsApp": "需要 Parable {version} 或更新版本",
   "@plugslotsIssueNeedsApp": {
     "placeholders": {
       "version": {

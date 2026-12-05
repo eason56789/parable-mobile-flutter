@@ -729,6 +729,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.0"
+  parable_client:
+    dependency: "direct main"
+    description:
+      path: "../packages/parable_client"
+      relative: true
+    source: path
+    version: "0.1.0"
   path:
     dependency: transitive
     description:

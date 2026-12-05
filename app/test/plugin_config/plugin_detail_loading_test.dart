@@ -87,7 +87,7 @@ Future<ProviderContainer> _open(WidgetTester tester, PluginConfigApi? api, List<
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('a pending configuration cannot send an early settings tap to DSH Web', (tester) async {
+  testWidgets('a pending configuration cannot send an early settings tap to Parable Web', (tester) async {
     final api = _DelayedConfig([weatherEntry()]);
     final opened = <DshWebTarget>[];
     final container = await _open(tester, api, opened);

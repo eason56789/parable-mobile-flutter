@@ -98,7 +98,7 @@
   "speechCallEnded": "通话已结束",
   "speechCallEndPermission": "没有麦克风权限",
   "speechCallEndMicrophone": "麦克风被占用或打不开",
-  "speechCallEndNoRecognizerSignedIn": "无法识别通话录音：当前连接不支持用已登录账号付 DeepSeek 语音（DSH 版本较旧或正走 DSH Remote）。\n\n请填写 DeepSeek API Key，或在「设置 › 语音」下载语音模型。",
+  "speechCallEndNoRecognizerSignedIn": "无法识别通话录音：当前连接不支持用已登录账号付 DeepSeek 语音（DSH 版本较旧或正走 Parable Remote）。\n\n请填写 DeepSeek API Key，或在「设置 › 语音」下载语音模型。",
   "speechCallEndNoRecognizer": "通话需要语音识别：登录 DeepSeek 账号、填 API Key 或下载语音模型。",
   "speechCallEndBackground": "切到后台时通话会结束",
   "speechCallEndFailed": "录音出错，通话已结束",

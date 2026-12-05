@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "accessPickTitle": "What should DSH Go help with?",
+  "accessPickTitle": "What should Parable help with?",
   "accessPickMessage": "Pick any, then turn each one on",
   "accessPickConfirm": "Turn on selected",
   "accessSkip": "Skip",
@@ -63,7 +63,7 @@
   "accessBatteryWhy": "Tasks keep going when you switch apps",
   "accessVendorBackgroundWhy": "Keeps the system from cutting tasks off in the background",
   "accessAutostartTitle": "Allow auto-start",
-  "accessAutostartWhy": "Lets DSH Go come back after the system clears it",
+  "accessAutostartWhy": "Lets Parable come back after the system clears it",
   "accessVivoAutostartPath": "Permission management › Auto-start › {app}",
   "@accessVivoAutostartPath": {
     "placeholders": {
@@ -83,7 +83,7 @@
   "accessA11yTitle": "Turn on accessibility",
   "accessA11yWhy": "Phone control reads the screen and taps through it",
   "accessPopupTitle": "Allow pop-ups in background",
-  "accessPopupWhy": "Brings you back to DSH Go when phone control is done",
+  "accessPopupWhy": "Brings you back to Parable when phone control is done",
   "accessVivoPopupPath": "Permission management › {app} › Display pop-up windows in background",
   "@accessVivoPopupPath": {
     "placeholders": {
