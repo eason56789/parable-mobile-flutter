@@ -1,0 +1,17 @@
+name: parable_client
+description: >-
+  Parable Harness wire adapter: speaks Parable's plain REST + SSE API and
+  presents it through the dsh_client event model, so dsh-Go's chat UI can
+  drive a Parable server unchanged.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  dsh_client:
+    path: ../dsh_client
+
+dev_dependencies:
+  test: ^1.26.0
