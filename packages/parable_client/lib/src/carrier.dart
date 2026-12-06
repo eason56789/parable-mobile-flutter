@@ -63,6 +63,16 @@ class ParableCarrier extends DshCarrier {
   @override
   DshTracer? get tracer => null;
 
+  /// The turn Parable started for a prompt, by the shell's request id.
+  ///
+  /// `POST /api/chat` answers `{sessionId, turnId}` while every later SSE
+  /// event carries the same `turnId`; the follow stream needs it to tag the
+  /// frames it synthesises with a stable `turn`.
+  final Map<String, String> _turnsByRequest = {};
+
+  /// The session each prompt went to, by request id.
+  final Map<String, String> _sessionsByRequest = {};
+
   @override
   Future<RpcResult> call(String endpoint, Map<String, Object?> args, {Duration? timeout}) async {
     final request = args['request'];
@@ -120,14 +130,49 @@ class ParableCarrier extends DshCarrier {
         final id = _str(body['sessionId']);
         final content = body['content'];
         final text = _contentText(content);
-        await http.postJson('/api/chat', {
+        // The shell tells a running turn how a new message relates to it:
+        // 'steer' interrupts and redirects, 'queue' arrives after it. Parable's
+        // REST field for the same choice is `delivery`.
+        final delivery = switch (_mode(body['mode'])) {
+          'queue' => 'queue',
+          'steer' => 'steer',
+          _ => '',
+        };
+        final sent = await http.postJson('/api/chat', {
           'session_id': id,
           'text': text,
-          'mode': _mode(body['mode']),
+          if (delivery.isNotEmpty) 'delivery': delivery,
         });
+        // Parable names the turn it started; remember it against the shell's
+        // request id so the follow stream can tag its frames with the same
+        // `turn`, and so the optimistic bubble can be settled by the replay.
+        final requestId = _str(body['requestId']);
+        if (requestId.isNotEmpty) {
+          _turnsByRequest[requestId] = _str(sent['turnId']);
+          _sessionsByRequest[requestId] = _str(sent['sessionId']).isEmpty ? id : _str(sent['sessionId']);
+        }
         return {};
       case 'session/cancel':
         await http.postJson('/api/interrupt', {'session_id': _str(body['sessionId'])});
+        return {};
+      // The answer to an approval card. DSH asks with the event id it minted;
+      // Parable knows only its own call id, which is ours.
+      case r'$events/result':
+        final eventId = _str(body['eventId']);
+        final outcome = body['outcome'];
+        final kind = outcome is Map ? _str(outcome['kind']) : '';
+        if (eventId.isEmpty) return {};
+        await http.postJson('/api/permission', {
+          'call_id': eventId,
+          // Parable's vocabulary: once | always | deny.
+          'decision': switch (kind) {
+            'result' when outcome is Map && _str(outcome['value']) == 'allowed-once' => 'once',
+            // DSH has no "always" in its approval vocabulary: 本对话都允许 is
+            // handled in-app (the card auto-answers later requests), so this
+            // side only ever grants the one call.
+            _ => 'deny',
+          },
+        });
         return {};
       case 'session/fork':
         final forked = await http.postJson('/api/session/fork', {
@@ -285,6 +330,8 @@ class ParableCarrier extends DshCarrier {
     final message = parableMessageToDsh(raw, index: 0);
     final role = message.role;
     final data = <String, Object?>{
+      // History is replayed before a turn of this stream's own view has
+      // started, so its messages belong to the turn the log opens with.
       'turn': 1,
       'step': 1,
       'message': dshMessageJson(message),
@@ -340,6 +387,9 @@ class _ParableMuxLink implements DshMuxLink {
   /// a hanging `listSessions`.
   Map<String, Object?>? _pendingReady;
 
+  /// Host events that arrived before the `$events` stream was registered.
+  final List<Map<String, Object?>> _pendingEvents = [];
+
   @override
   void start({required DshMuxFrameHandler onFrame, required DshMuxLossHandler onLost}) {
     _onFrame = onFrame;
@@ -373,9 +423,61 @@ class _ParableMuxLink implements DshMuxLink {
       }
       return;
     }
+    // An approval is addressed to whoever is looking, not to one session's
+    // transcript: it travels on the `$events` host-event stream, which is how
+    // DSH models a request that outlives neither a turn nor a tab.
+    switch (event.type) {
+      case 'permission.request':
+        _emitHostEvent(_approvalFrame(event));
+        return;
+      case 'permission.resolved':
+        // The card leaves when the request is answered — here or on another
+        // client, and also when the broker's own timeout denies it.
+        _emitHostEvent({'type': 'cancel', 'eventId': _str(event.data['id'])});
+        return;
+    }
     for (final stream in _streams.values) {
       stream.accept(event);
     }
+  }
+
+  static String _str(Object? value) => value is String ? value : '';
+
+  /// Sends a host event on `$events`, holding it until the mux opens the
+  /// stream if it has not yet.
+  void _emitHostEvent(Map<String, Object?> frame) {
+    if (_eventsStreamId == null) {
+      _pendingEvents.add(frame);
+      return;
+    }
+    _emit(_eventsStreamId, frame);
+  }
+
+  /// Parable's `permission.request` as DSH's `$events` waterfall frame.
+  ///
+  /// `eventId` is Parable's `callId`: DSH treats it as opaque and hands it
+  /// back on the answer, and that call id is what `POST /api/permission`
+  /// takes.
+  Map<String, Object?> _approvalFrame(ParableEvent event) {
+    final callId = _str(event.data['callId']);
+    final tool = _str(event.data['tool']);
+    final reason = _str(event.data['reason']);
+    final path = _str(event.data['path']);
+    // The card shows one line of why; the command and the path are the part
+    // a person can actually judge.
+    final detail = reason.isNotEmpty ? reason : path;
+    return {
+      'type': 'waterfall',
+      'event': 'approval/request',
+      'eventId': callId,
+      'agentId': event.sessionId ?? '',
+      'request': {
+        'toolName': tool,
+        'callId': callId,
+        'reason': detail,
+        'displayReason': {'en': detail, 'zh-CN': detail},
+      },
+    };
   }
 
   void _onError(Object error) {
@@ -404,6 +506,11 @@ class _ParableMuxLink implements DshMuxLink {
         _pendingReady = null;
         _emit(streamId, ready);
       }
+      // `ready` goes first: the mux will not deliver items before it.
+      for (final frame in _pendingEvents) {
+        _emit(streamId, frame);
+      }
+      _pendingEvents.clear();
       return;
     }
     if (endpoint != 'session/follow') {
@@ -440,6 +547,7 @@ class _ParableMuxLink implements DshMuxLink {
   }
 
   @override
+  @override
   Future<void> close(int code, String reason) async {
     // `cancel()` on an SSE subscription waits for the HTTP response stream to
     // end, and a live event stream never ends on its own — so the socket is
@@ -461,6 +569,18 @@ class _FollowStream {
   final String streamId;
   final String sessionId;
   final void Function(String?, Map<String, Object?>) emit;
+
+  /// The `turn` tag DSH frames carry.
+  ///
+  /// Parable names each turn (`turnId`); DSH only ever needs the tag to stay
+  /// stable so a stream's frames group, and the renderer folds a durable
+  /// `assistant/message` by turn/step. It starts at 1 and steps once per
+  /// `turn.start`, because a session that was opened before this prompt has
+  /// no turn in this stream's view.
+  int _turn = 1;
+
+  /// Whether a `turn.start` has been seen on this stream.
+  bool _turnStarted = false;
 
   /// The DSH sequence high-water mark already delivered.
   int _seq = 0;
@@ -490,23 +610,73 @@ class _FollowStream {
   /// Whether a resync is pending.
   bool get needsResync => _invalidated;
 
-  /// Starts the stream: sends the snapshot, then the live events.
-  Future<void> start() async {
-    // The snapshot must arrive before any event frame, so it is produced
-    // here and pushed immediately.
-    final snapshot = await _buildSnapshot(limit: 20);
-    emit(streamId, {'type': 'snapshot', ...snapshot});
+  /// Starts the stream: an empty snapshot at once, then the history.
+  ///
+  /// The mux requires the *first* frame of every follow to be a `snapshot` and
+  /// treats an `event` before it as a broken stream. The stored history takes
+  /// a request round-trip to read, and live events can land in that window, so
+  /// the snapshot goes out synchronously and the history follows as ordinary
+  /// log events — same durable vocabulary, same contiguous seqs, no frame can
+  /// outrun it.
+  void start() {
+    emit(streamId, {'type': 'snapshot', ..._emptySnapshot(), 'cursor': -1});
+    unawaited(_loadHistory());
   }
 
+  /// The snapshot frame's fixed half.
+  Map<String, Object?> _emptySnapshot() => {
+    'header': {
+      'id': sessionId,
+      'version': 1,
+      'createdAt': DateTime.now().millisecondsSinceEpoch,
+      'isSeeded': false,
+    },
+    'records': const <Object?>[],
+    'hasMore': false,
+    'projections': {'asOfSeq': -1, 'values': const <String, Object?>{}},
+  };
+
+  /// Emits the stored history as log events, oldest first.
+  Future<void> _loadHistory() async {
+    try {
+      final page = await http.getJson(
+        '/api/sessions/$sessionId/messages',
+        query: {'limit': '$historyLimit'},
+      );
+      final messages = page['messages'];
+      if (messages is! List) return;
+      // The opening snapshot starts at seq 0 and announces cursor -1 until
+      // this lands; the first replayed event is seq 0, so the transcript sees
+      // no gap between the snapshot and the history.
+      for (final raw in messages) {
+        _emitStored(raw);
+      }
+    } on Object catch (_) {
+      // History is best effort: a failed read leaves a live-only transcript
+      // rather than a broken stream.
+    }
+  }
+
+  /// How many stored messages the opening snapshot replays.
+  ///
+  /// A conversation can hold tens of MB of tool output and inlined images;
+  /// the phone only needs the tail to paint its first screen.
+  static const historyLimit = 20;
+
   /// Re-sends the snapshot after the server reported dropped events.
+  ///
+  /// A resync is the one place the store must be trusted over the stream: the
+  /// seqs restart so the transcript re-reads the history it lost.
   Future<void> resync() async {
     if (!needsResync) return;
     _invalidated = false;
     _seq = 0;
     _revision = 0;
     _streaming = false;
-    final snapshot = await _buildSnapshot(limit: 20);
-    emit(streamId, {'type': 'snapshot', ...snapshot, 'isResync': true});
+    _replayed = 0;
+    _turnStarted = false;
+    emit(streamId, {'type': 'snapshot', ..._emptySnapshot(), 'cursor': -1, 'isResync': true});
+    unawaited(_loadHistory());
   }
 
 
@@ -524,65 +694,28 @@ class _FollowStream {
     return false;
   }
 
-  /// Builds the DSH snapshot frame from Parable's stored messages.
-  Future<Map<String, Object?>> _buildSnapshot({int limit = 20}) async {
-    final messages = await http.getJson(
-      '/api/sessions/$sessionId/messages',
-      query: {'limit': '$limit'},
-    );
-    final events = <Map<String, Object?>>[];
-    var index = 0;
-    for (final raw in messages['messages'] is List ? messages['messages'] as List : const []) {
-      if (raw is! Map) continue;
-      if (raw['hidden'] == true) continue;
-      final message = parableMessageToDsh(raw, index: index++);
-      final isUser = message.role == MessageRole.user;
-      // A message whose only part is a tool result is the *answer* to a tool
-      // call, not something the person typed: DSH wants it as a
-      // `tool/result` event so it attaches to the call's card. Parable stores
-      // it under role "user" (the model surface).
-      final toolResults = message.parts.whereType<ToolCallPart>().isEmpty && _isToolResult(raw);
-      if (toolResults) {
-        events.add(
-          logEventJson(
-            seq: _seq++,
-            type: 'tool/result',
-            data: {
-              'turn': 1,
-              'step': 1,
-              'message': dshMessageJson(message),
-            },
-          ),
-        );
-        continue;
-      }
-      final data = <String, Object?>{
-        'turn': 1,
-        'step': 1,
-        'message': dshMessageJson(message),
-        // `user/message` puts the message object directly in `data`.
-        if (isUser) ...dshMessageJson(message),
-      };
-      events.add(
-        logEventJson(
-          seq: _seq++,
-          type: isUser ? 'user/message' : 'assistant/message',
-          data: data,
-        ),
-      );
+  /// Emits one stored Parable message as the matching DSH log event.
+  void _emitStored(Object? raw) {
+    if (raw is! Map) return;
+    if (raw['hidden'] == true) return;
+    final message = parableMessageToDsh(raw, index: _replayed++);
+    final isUser = message.role == MessageRole.user;
+    final data = <String, Object?>{'turn': 1, 'step': 1, 'message': dshMessageJson(message)};
+    // A message whose only part is a tool result is the *answer* to a tool
+    // call, not something the person typed: DSH wants it as a `tool/result`
+    // event so it attaches to the call's card. Parable stores it under role
+    // "user" (the model surface).
+    if (!isUser && _isToolResult(raw)) {
+      _emitLog('tool/result', data);
+      return;
     }
-    return {
-      'header': {
-        'id': sessionId,
-        'version': 1,
-        'createdAt': DateTime.now().millisecondsSinceEpoch,
-        'isSeeded': false,
-      },
-      'cursor': _seq - 1,
-      'records': events.map((e) => {'event': e}).toList(),
-      'hasMore': false,
-      'projections': {'asOfSeq': -1, 'values': const {}},
-    };
+    if (!isUser) {
+      // A replayed assistant message closes its turn: the log must not leave
+      // a turn open, or the composer stays in "工作中".
+      _emitLog('assistant/message', data);
+      return;
+    }
+    _emitLog('user/message', data);
   }
 
   /// Routes one Parable SSE event into the DSH frame vocabulary.
@@ -590,7 +723,11 @@ class _FollowStream {
     if (event.sessionId != null && event.sessionId != sessionId) return;
     switch (event.type) {
       case 'turn.start':
-        _emitLog('turn/start', {'turn': 1});
+        // A new turn starts here; the first one keeps the opening tag so a
+        // transcript opened before this prompt does not renumber.
+        if (_turnStarted) _turn++;
+        _turnStarted = true;
+        _emitLog('turn/start', {'turn': _turn});
       case 'text.delta':
         _beginStream();
         _text.write(event.data['text'] ?? '');
@@ -618,7 +755,7 @@ class _FollowStream {
           'arguments': args is Map ? _encode(args) : '{}',
         };
         _emitLog('tool/call', {
-          'turn': 1,
+          'turn': _turn,
           'step': 1,
           'callId': callId,
           'name': name,
@@ -628,7 +765,7 @@ class _FollowStream {
         final callId = _str(event.data['callId']);
         final output = event.data['output'];
         _emitLog('tool/result', {
-          'turn': 1,
+          'turn': _turn,
           'step': 1,
           'message': {
             'id': 'm_tool_$callId',
@@ -647,25 +784,81 @@ class _FollowStream {
       case 'turn.end':
         _closeStream(committed: false);
         _emitLog('turn/end', {
-          'turn': 1,
+          'turn': _turn,
           'reason': _turnReason(event.data['stopReason']),
         });
       case 'error':
         _emitLog('turn/end', {
-          'turn': 1,
+          'turn': _turn,
           'reason': 'error',
           'message': _str(event.data['message']),
         });
-      case 'pending.changed':
-        _emitLog('approval/asked', {
-          'turn': 1,
-          'approvalId': _str(event.data['callId']),
-          'toolName': _str(event.data['tool']),
-          'callId': _str(event.data['callId']),
-        });
+      case 'step.persisted':
+        // Parable persists a step and then says so; DSH wants the message
+        // itself as a log event, or the reply only exists as a streaming
+        // draft that dies with the connection. The stored list holds every
+        // message up to now, and this stream replays whatever it has not
+        // passed on yet.
+        unawaited(_replayNewMessages());
       default:
         // Unknown Parable events have no DSH equivalent.
         break;
+    }
+  }
+
+  /// How many stored messages this stream has already turned into events.
+  int _replayed = 0;
+
+  /// Whether a replay is in flight, so a burst of persists appends once.
+  bool _replaying = false;
+
+  /// Emits the stored messages this stream has not seen yet.
+  ///
+  /// The store is the only durable record Parable keeps, so it is also the
+  /// only way a durable `assistant/message` can reach the transcript. Reading
+  /// it back after each persisted step costs one request and makes the reply
+  /// survive a reconnect, which a stream-only translation does not.
+  Future<void> _replayNewMessages() async {
+    if (_replaying) return;
+    _replaying = true;
+    try {
+      for (var attempt = 0; attempt < 20; attempt++) {
+        final page = await http.getJson(
+          '/api/sessions/$sessionId/messages',
+          query: {'limit': '${_replayed + 50}'},
+        );
+        final messages = page['messages'];
+        if (messages is! List) return;
+        final fresh = messages.skip(_replayed).toList();
+        if (fresh.isEmpty) return;
+        for (final raw in fresh) {
+          final message = parableMessageToDsh(raw, index: _replayed);
+          final isUser = message.role == MessageRole.user;
+          if (!isUser && _isToolResult(raw)) {
+            _emitLog('tool/result', {
+              'turn': _turn,
+              'step': 1,
+              'message': dshMessageJson(message),
+            });
+          } else if (isUser) {
+            _emitLog('user/message', dshMessageJson(message));
+          } else {
+            _emitLog('assistant/message', {
+              'turn': _turn,
+              'step': 1,
+              'message': dshMessageJson(message),
+            });
+          }
+          _replayed++;
+        }
+        // A step can persist more than the page's growth covered only when
+        // the store is still being written to; go again while it grows.
+        if (messages.length < _replayed + 50) return;
+      }
+    } on Object catch (_) {
+      // The next persist asks again; a failed read is not a stream error.
+    } finally {
+      _replaying = false;
     }
   }
 
@@ -693,7 +886,7 @@ class _FollowStream {
         'type': 'start',
         'attemptId': _attemptId,
         'revision': _revision,
-        'turn': 1,
+        'turn': _turn,
         'step': 1,
         'startedAfterSeq': _seq - 1,
       },

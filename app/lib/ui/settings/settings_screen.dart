@@ -45,6 +45,7 @@ import '../plugins/seats/plugin_settings_tiles.dart';
 import '../plugins/seats/seat_probe.dart';
 import '../providers/providers_page.dart';
 import '../remote/host_status.dart';
+import '../remote/parable_pairing_page.dart';
 import '../remote/remote_screen.dart';
 import '../shell/brand_mark.dart';
 import '../shell/page_frame.dart';
@@ -296,6 +297,15 @@ class SettingsScreen extends ConsumerWidget {
               spot: SettingsIndex.entry(SettingsPageId.remote),
               value: ssh == 0 ? null : Text(l10n.hubValueHosts(ssh)),
               onTap: () => _push(context, const RemoteScreen()),
+            ),
+            // Parable 配对：电脑启动时 --qr 在终端打印二维码，扫它即可把
+            // 地址与令牌一次性填进手机，省去手输。
+            SettingsTile(
+              icon: AppIcons.qrCode,
+              tint: SettingsHues.hosts,
+              title: '扫描配对码',
+              subtitle: '扫描电脑终端里 Parable 打印的二维码',
+              onTap: () => _push(context, const ParablePairingPage()),
             ),
             SettingsTile(
               icon: AppIcons.configure,
