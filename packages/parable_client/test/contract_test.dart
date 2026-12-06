@@ -156,6 +156,83 @@ void main() {
     });
   });
 
+  group('the session address', () {
+    test('the follow request carries the id under address', () {
+      expect(
+        sessionIdOfRequest({
+          'address': {'kind': 'session', 'sessionId': 's_abc'},
+        }),
+        's_abc',
+      );
+    });
+
+    test('a plain sessionId also works', () {
+      expect(sessionIdOfRequest({'sessionId': 's_abc'}), 's_abc');
+    });
+
+    test('nothing in, nothing out', () {
+      expect(sessionIdOfRequest(null), '');
+      expect(sessionIdOfRequest(const {}), '');
+    });
+  });
+
+  group('the stored messages', () {
+    test('a user message is shown (its source is the person)', () {
+      final message = parableMessageToDsh({
+        'role': 'user',
+        'parts': {
+          'User': [
+            {'Text': '你好'},
+          ],
+        },
+      }, index: 0);
+      expect(message.role, MessageRole.user);
+      expect(message.source.isHuman, isTrue, reason: 'the renderer only draws user messages whose source is the person');
+      expect(message.text, '你好');
+    });
+
+    test('an assistant message is the model', () {
+      final message = parableMessageToDsh({
+        'role': 'assistant',
+        'parts': {
+          'Assistant': [
+            {'Text': '你好！'},
+          ],
+        },
+      }, index: 0);
+      expect(message.source.isHuman, isFalse);
+      expect(message.text, '你好！');
+    });
+
+    test('a tool result carries the call it answers', () {
+      final message = parableMessageToDsh({
+        'role': 'user',
+        'parts': {
+          'User': [
+            {
+              'ToolResult': {'id': 'call_1', 'content': 'output', 'is_error': false},
+            },
+          ],
+        },
+      }, index: 0);
+      expect(message.toolCallId, 'call_1');
+    });
+
+    test('a thinking block becomes reasoning', () {
+      final message = parableMessageToDsh({
+        'role': 'assistant',
+        'parts': {
+          'Assistant': [
+            {
+              'Thinking': {'text': 'hmm', 'signature': '', 'ms': 42},
+            },
+          ],
+        },
+      }, index: 0);
+      expect(message.reasoning, 'hmm');
+    });
+  });
+
   group('the DSH client on top of the carrier', () {
     test('the client reaches the connected state', () async {
       final carrier = ParableCarrier(newHttp());

@@ -149,9 +149,12 @@ List<Part> parablePartToDsh(Object? raw) {
           ),
         ];
       case 'ToolResult':
+        // DSH models a tool result as a tool-role *message* (with the call it
+        // answers), not as a part of a user message. The carrier turns the
+        // whole message into a `tool/result` event; the text is the output
+        // the model saw.
         final result = value is Map<String, Object?> ? value : const <String, Object?>{};
         final text = result['content'] is String ? result['content'] as String : '';
-        // DSH models a tool result as a tool-role message, not a part.
         return [TextPart(text)];
       case 'Image':
         final image = value is Map<String, Object?> ? value : const <String, Object?>{};
@@ -206,11 +209,37 @@ Message parableMessageToDsh(Object? json, {required int index}) {
         ? MessageRole.tool
         : MessageRole.assistant,
     parts: parts,
-    source: MessageSource.fromJson(const {'kind': 'model', 'provider': 'parable'}),
-    toolCallId: map['tool_call_id'] is String ? map['tool_call_id'] as String : null,
+    // The source kind decides whether the renderer shows the message: DSH
+    // only draws a user message whose source is 'user' (the others are
+    // injected context). Parable's user messages are what the person typed.
+    source: MessageSource.fromJson({
+      'kind': role == 'user' ? 'user' : 'model',
+      'provider': 'parable',
+    }),
+    toolCallId: _toolCallId(map),
     isError: map['is_error'] == true,
     raw: Map<String, Object?>.from(map),
   );
+}
+
+/// The tool call a stored message answers, if it is a tool result.
+///
+/// Parable keeps the tool result in the message's parts (`ToolResult` with
+/// the call's id), not in a separate field.
+String? _toolCallId(Map<Object?, Object?> raw) {
+  final direct = raw['tool_call_id'];
+  if (direct is String && direct.isNotEmpty) return direct;
+  final parts = raw['parts'];
+  if (parts is! Map) return null;
+  final user = parts['User'];
+  if (user is! List) return null;
+  for (final part in user) {
+    if (part is Map) {
+      final result = part['ToolResult'];
+      if (result is Map && result['id'] is String) return result['id'] as String;
+    }
+  }
+  return null;
 }
 
 /// One synthesised DSH log event: the wire shape `SessionLogEvent.fromJson`

@@ -35,6 +35,22 @@ import 'package:dsh_client/dsh_client.dart';
 import 'http.dart';
 import 'translate.dart';
 
+/// The session id out of a request's session address.
+///
+/// DSH addresses a session as `{'kind': 'session', 'sessionId': ...}`; a
+/// routed subagent child carries its parent instead. Most calls pass the id
+/// directly (`request.sessionId`); `session/follow` and `session/page` pass
+/// the address.
+String sessionIdOfRequest(Object? request) {
+  if (request is! Map) return '';
+  final address = request['address'];
+  if (address is Map && address['sessionId'] is String) {
+    return address['sessionId'] as String;
+  }
+  if (request['sessionId'] is String) return request['sessionId'] as String;
+  return '';
+}
+
 /// A Parable-backed transport for the DSH client.
 class ParableCarrier extends DshCarrier {
   ParableCarrier(this.http);
@@ -121,7 +137,7 @@ class ParableCarrier extends DshCarrier {
       case 'session/page':
         // History: Parable stores messages, not a durable event log, so the
         // page is rebuilt from the stored messages.
-        final id = _str(body['sessionId']);
+        final id = sessionIdOfRequest(body);
         final messages = await http.getJson('/api/sessions/$id/messages');
         return {
           'records': [
@@ -397,9 +413,9 @@ class _ParableMuxLink implements DshMuxLink {
     }
     final args = payload['args'];
     final request = args is Map ? args['request'] : null;
-    final sessionId = request is Map && request['sessionId'] is String
-        ? request['sessionId'] as String
-        : '';
+    // The follow request carries a session *address*:
+    // `{'kind': 'session', 'sessionId': ...}`.
+    final sessionId = sessionIdOfRequest(request);
     final stream = _FollowStream(http, streamId, sessionId, _emit);
     _streams[streamId] = stream;
     stream.start();
@@ -490,6 +506,21 @@ class _FollowStream {
     emit(streamId, {'type': 'snapshot', ...snapshot, 'isResync': true});
   }
 
+
+  /// Whether this stored message carries a tool result rather than text the
+  /// person typed.
+  static bool _isToolResult(Object? raw) {
+    if (raw is! Map) return false;
+    final parts = raw['parts'];
+    if (parts is! Map) return false;
+    final user = parts['User'];
+    if (user is! List || user.isEmpty) return false;
+    for (final part in user) {
+      if (part is Map && part.containsKey('ToolResult')) return true;
+    }
+    return false;
+  }
+
   /// Builds the DSH snapshot frame from Parable's stored messages.
   Future<Map<String, Object?>> _buildSnapshot() async {
     final messages = await http.getJson('/api/sessions/$sessionId/messages');
@@ -500,10 +531,30 @@ class _FollowStream {
       if (raw['hidden'] == true) continue;
       final message = parableMessageToDsh(raw, index: index++);
       final isUser = message.role == MessageRole.user;
+      // A message whose only part is a tool result is the *answer* to a tool
+      // call, not something the person typed: DSH wants it as a
+      // `tool/result` event so it attaches to the call's card. Parable stores
+      // it under role "user" (the model surface).
+      final toolResults = message.parts.whereType<ToolCallPart>().isEmpty && _isToolResult(raw);
+      if (toolResults) {
+        events.add(
+          logEventJson(
+            seq: _seq++,
+            type: 'tool/result',
+            data: {
+              'turn': 1,
+              'step': 1,
+              'message': dshMessageJson(message),
+            },
+          ),
+        );
+        continue;
+      }
       final data = <String, Object?>{
         'turn': 1,
         'step': 1,
         'message': dshMessageJson(message),
+        // `user/message` puts the message object directly in `data`.
         if (isUser) ...dshMessageJson(message),
       };
       events.add(

@@ -85,6 +85,15 @@ OnboardingStep? initialOnboardingStep({
   return null;
 }
 
+/// Whether this build talks to a Parable host only.
+///
+/// Parable is always a remote host: the app never runs an engine of its own,
+/// so the runtime setup, the DeepSeek key entry and the 「本机 / 远程主机」
+/// choice are all meaningless here — the phone connects to the computer that
+/// runs Parable.
+const bool parableOnlyHost = true;
+
+
 /// Whether the setup step asks 本机 or 远程主机 first: nothing to upgrade and
 /// no install underway.
 bool runtimeStepAsks(RuntimeStatus status) =>
@@ -371,12 +380,14 @@ class _RootGateState extends ConsumerState<RootGate> {
     } else {
       if (!_decided) {
         _decided = true;
-        _step = initialOnboardingStep(
-          status: runtime.status,
-          hasApiKey: settings.hasApiKey,
-          hasCustomProvider: settings.customProviderIds.isNotEmpty,
-          prefs: prefs,
-        );
+        _step = parableOnlyHost
+            ? null
+            : initialOnboardingStep(
+                status: runtime.status,
+                hasApiKey: settings.hasApiKey,
+                hasCustomProvider: settings.customProviderIds.isNotEmpty,
+                prefs: prefs,
+              );
         _chooseRuntime = runtimeStepAsks(runtime.status);
         // The choice shows what installing costs: read it before it opens.
         if (_chooseRuntime && _step != null) ref.read(localFootprintProvider);
