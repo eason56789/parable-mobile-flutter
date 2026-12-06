@@ -138,7 +138,10 @@ class ParableCarrier extends DshCarrier {
         // History: Parable stores messages, not a durable event log, so the
         // page is rebuilt from the stored messages.
         final id = sessionIdOfRequest(body);
-        final messages = await http.getJson('/api/sessions/$id/messages');
+        final messages = await http.getJson(
+          '/api/sessions/$id/messages',
+          query: {'limit': '20'},
+        );
         return {
           'records': [
             for (final raw in _messageList(messages)) {'event': _messageLogEvent(raw)},
@@ -491,7 +494,7 @@ class _FollowStream {
   Future<void> start() async {
     // The snapshot must arrive before any event frame, so it is produced
     // here and pushed immediately.
-    final snapshot = await _buildSnapshot();
+    final snapshot = await _buildSnapshot(limit: 20);
     emit(streamId, {'type': 'snapshot', ...snapshot});
   }
 
@@ -502,7 +505,7 @@ class _FollowStream {
     _seq = 0;
     _revision = 0;
     _streaming = false;
-    final snapshot = await _buildSnapshot();
+    final snapshot = await _buildSnapshot(limit: 20);
     emit(streamId, {'type': 'snapshot', ...snapshot, 'isResync': true});
   }
 
@@ -522,8 +525,11 @@ class _FollowStream {
   }
 
   /// Builds the DSH snapshot frame from Parable's stored messages.
-  Future<Map<String, Object?>> _buildSnapshot() async {
-    final messages = await http.getJson('/api/sessions/$sessionId/messages');
+  Future<Map<String, Object?>> _buildSnapshot({int limit = 20}) async {
+    final messages = await http.getJson(
+      '/api/sessions/$sessionId/messages',
+      query: {'limit': '$limit'},
+    );
     final events = <Map<String, Object?>>[];
     var index = 0;
     for (final raw in messages['messages'] is List ? messages['messages'] as List : const []) {
