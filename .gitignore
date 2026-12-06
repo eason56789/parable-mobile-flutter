@@ -16,3 +16,6 @@ app/.cxx/
 .idea/
 .vscode/
 *.swp
+
+# JVM 堆转储（构建 OOM 时产生，不是源码）
+*.hprof
