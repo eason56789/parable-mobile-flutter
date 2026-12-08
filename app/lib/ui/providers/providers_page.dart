@@ -384,6 +384,9 @@ class _CustomCard extends StatelessWidget {
             ListPageRow(
               icon: AppIcons.add,
               iconColor: writable ? Theme.of(context).colorScheme.primary : null,
+              // 这一行的 `spot:` 随设置索引里那条一起删了；标题得显式给，
+              // 否则 ListPageRow 的断言会直接崩掉整个页面。
+              title: l10n.engineProviderAdd,
               subtitle: providers.isEmpty ? l10n.engineProvidersCompatibleHint : null,
               chevron: false,
               onTap: writable ? onAdd : null,
