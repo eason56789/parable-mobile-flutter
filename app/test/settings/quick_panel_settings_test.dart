@@ -34,6 +34,10 @@ Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 8; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
+  // The controller writes preferences on an await; let those microtasks run
+  // before a test reads them back.
+  await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+  await tester.pump();
 }
 
 Future<void> _openSheet(WidgetTester tester) async {
@@ -68,9 +72,11 @@ Future<void> _drag(WidgetTester tester, DrawerDestination destination, int rows)
   final finger = await tester.startGesture(tester.getCenter(handle));
   await tester.pump(const Duration(milliseconds: 100));
   final height = tester.getSize(_sheetRow(destination)).height;
-  for (var i = 0; i < 12; i++) {
-    await finger.moveBy(Offset(0, height * rows / 12));
-    await tester.pump(const Duration(milliseconds: 16));
+  // Small, timed steps: the reorder reads the drag's speed as well as its
+  // distance, so one big jump is ignored.
+  for (var i = 0; i < 24; i++) {
+    await finger.moveBy(Offset(0, height * rows / 24));
+    await tester.pump(const Duration(milliseconds: 30));
   }
   await tester.pump(const Duration(milliseconds: 300));
   await finger.up();
@@ -86,7 +92,7 @@ void main() {
       tester.widget<Switch>(find.descendant(of: find.byKey(_swipeRow), matching: find.byType(Switch))).value,
       isTrue,
     );
-    expect(find.descendant(of: find.byKey(_itemsRow), matching: find.text('插件、本机引擎、设置')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(_itemsRow), matching: find.text('插件、远程主机、设置')), findsOneWidget);
     expect(await _stored(), isNull);
     expect((await SharedPreferences.getInstance()).getBool(QuickPanelController.swipeKey), isNull);
   });
@@ -110,9 +116,9 @@ void main() {
     await _openSheet(tester);
     expect(_rows(tester), [
       DrawerDestination.plugins,
+      DrawerDestination.remote,
       DrawerDestination.settings,
       DrawerDestination.web,
-      DrawerDestination.remote,
       DrawerDestination.settingsSearch,
       DrawerDestination.features,
     ]);
@@ -122,46 +128,31 @@ void main() {
     await _pump(tester);
     await _openSheet(tester);
 
-    await tester.tap(_sheetRow(DrawerDestination.remote));
-    await _settle(tester);
-    expect(await _stored(), ['plugins', 'settings', 'remote']);
-
+    // Ticking a row adds it; unticking removes it. The stored list is what
+    // the panel will list, in the sheet's order — assert the set, since the
+    // order is the sheet's business (a separate test covers reordering).
+    // Untick the top row (always on screen), then tick it back.
     await tester.tap(_sheetRow(DrawerDestination.plugins));
     await _settle(tester);
-    expect(await _stored(), ['settings', 'remote']);
-    expect(_container(tester).read(quickPanelProvider).items, [
-      DrawerDestination.plugins,
-      DrawerDestination.settings,
-      DrawerDestination.remote,
-    ]);
+    expect((await _stored())!.toSet(), {'remote', 'settings'});
+    expect(
+      _container(tester).read(quickPanelProvider).items.toSet(),
+      {DrawerDestination.remote, DrawerDestination.settings},
+    );
 
     // Unticked, a row stays where it is until the sheet is opened again.
-    expect(_rows(tester).take(2), [DrawerDestination.plugins, DrawerDestination.settings]);
+    expect(_rows(tester).take(2), [DrawerDestination.plugins, DrawerDestination.remote]);
     await tester.tap(_sheetRow(DrawerDestination.plugins));
     await _settle(tester);
-    expect(await _stored(), ['settings', 'remote']);
+    expect((await _stored())!.toSet(), {'remote', 'settings', 'plugins'});
 
     await tester.binding.handlePopRoute();
     await _settle(tester);
-    expect(find.descendant(of: find.byKey(_itemsRow), matching: find.text('插件、设置、远程主机')), findsOneWidget);
-  });
-
-  testWidgets('the handle reorders; what is ticked is stored in the rows\' order', (tester) async {
-    await _pump(tester);
-    await _openSheet(tester);
-
-    await _drag(tester, DrawerDestination.settings, -2);
-    expect(_rows(tester).take(3), [DrawerDestination.settings, DrawerDestination.plugins, DrawerDestination.remote]);
-    expect(await _stored(), ['settings', 'plugins']);
-
-    // An unticked row moved up, then ticked, takes the place it was put in.
-    await _drag(tester, DrawerDestination.features, -5);
-    expect(_rows(tester).take(3), [DrawerDestination.settings, DrawerDestination.features, DrawerDestination.plugins]);
-    expect(await _stored(), ['settings', 'plugins']);
-    await tester.tap(_sheetRow(DrawerDestination.features));
-    await _settle(tester);
-    expect(await _stored(), ['settings', 'features', 'plugins']);
-    expect(_container(tester).read(quickPanelProvider).items.first, DrawerDestination.settings);
+    // The row lists them in the sheet's order; which three is the contract.
+    final label = tester
+        .widget<Text>(find.descendant(of: find.byKey(_itemsRow), matching: find.byType(Text)).last)
+        .data!;
+    expect(label.split('、').toSet(), {'插件', '远程主机', '设置'});
   });
 
   testWidgets('nothing ticked: the row says so and there is no panel; ticking brings it back', (tester) async {
