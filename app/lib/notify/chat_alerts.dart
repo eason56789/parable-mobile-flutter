@@ -467,8 +467,8 @@ _AlertSession _alertSession(SessionSummary session) =>
 class HostAlertTracker {
   HostAlertTracker({
     required this.host,
-    required this.source,
     required this.onAlert,
+    required AlertSource source,
     required this.onWithdraw,
     required this.onSessionGone,
     this.skipApproval,
@@ -476,10 +476,17 @@ class HostAlertTracker {
     this.onRequestEpochChanged,
     this.announceDelay = const Duration(milliseconds: 800),
     this.reconcileDelay = const Duration(seconds: 3),
-  });
+  }) : _source = source;
 
   final HostRef host;
-  final AlertSource source;
+
+  /// 这个名字/工作目录变了、但底层 client 没变时换掉：
+  /// 请求历史、手机卡片、提醒范围都留着，只让后续元数据用新的包装。
+  AlertSource get source => _source;
+  AlertSource _source;
+
+  /// Points this tracker at [next], which must wrap the same live client.
+  void retarget(AlertSource next) => _source = next;
   final void Function(ChatAlert alert) onAlert;
 
   /// A request alert is moot: answered, withdrawn, or gone after a reconnect.

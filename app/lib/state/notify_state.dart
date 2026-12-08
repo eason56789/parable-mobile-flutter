@@ -512,6 +512,18 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
   void _attach(HostRef host, HostConnection? connection) {
     final current = _trackers[host];
     if (current != null && identical(current.$1, connection)) return;
+    final previous = current?.$1;
+    if (current != null &&
+        connection != null &&
+        previous != null &&
+        identical(previous.client, connection.client)) {
+      // 同一个活着的 client 换了包装（改名、工作目录刷新）：不重建 tracker，
+      // 否则这一轮的请求历史、手机卡片和提醒范围都会丢，同一件事会再提醒一次。
+      // 只把数据源指向新包装。
+      current.$2.retarget(DshAlertSource(connection.client));
+      _trackers[host] = (connection, current.$2);
+      return;
+    }
     if (current != null) {
       _cancelPhonePrompt(host: host);
       _trackers.remove(host);
