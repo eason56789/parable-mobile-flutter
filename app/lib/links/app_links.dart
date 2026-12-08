@@ -261,16 +261,23 @@ class LinkRouter {
     if (_pending.isEmpty) return;
     final now = List.of(_pending);
     _pending.clear();
+    // 还挂在 shell 上之前，只有 Parable 配对链接可以先处理：手机可能是被
+    // 那张二维码冷启动的，而它不需要任何页面。其余链接一律等挂了再动，
+    // 免得在一个还没有页面的时刻把结果处理掉。
+    if (context == null) {
+      for (final uri in now) {
+        if (_handlerFor(uri) != null && uri.scheme == parableLinkScheme) {
+          unawaited(_run(uri, _handlerFor(uri)!));
+        } else {
+          _pending.add(uri);
+        }
+      }
+      return;
+    }
     for (final uri in now) {
       final handler = _handlerFor(uri);
       if (handler != null) {
-        // A handler that needs no UI (the Parable pairing link) runs even
-        // before the home shell is on screen: the phone may have been
-        // cold-started by the link itself.
         unawaited(_run(uri, handler));
-      } else if (context == null) {
-        // Nothing to show an unhandled link on yet: keep waiting.
-        _pending.add(uri);
       } else if (_settled || !_canWait(uri)) {
         _finishSharedFile(uri);
         _unhandled(uri);
