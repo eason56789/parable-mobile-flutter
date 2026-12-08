@@ -40,7 +40,6 @@ Future<ProviderContainer> _pump(
   HostLinkStatus status = const HostLinkStatus(HostLinkPhase.connected),
   Stream<HostLinkStatus> changes = const Stream.empty(),
   VoidCallback? onHost,
-  VoidCallback? onLocalDetails,
   VoidCallback? onWatchLink,
   double scale = 1,
 }) async {
@@ -120,7 +119,7 @@ void main() {
       final sheet = find.byType(RemoteNetworkDetailsSheet);
       expect(tester.widget<RemoteNetworkDetailsSheet>(sheet).host, _host);
       expect(find.descendant(of: sheet, matching: find.text(_name)), findsOneWidget);
-      expect(find.descendant(of: sheet, matching: find.text('DSH Remote')), findsOneWidget);
+      expect(find.descendant(of: sheet, matching: find.text('Parable Remote')), findsOneWidget);
       expect(find.descendant(of: sheet, matching: find.text(path.label)), findsOneWidget);
       expect(find.text('315 毫秒'), findsOneWidget);
       expect(find.text('47 毫秒'), findsOneWidget);
@@ -165,29 +164,6 @@ void main() {
     expect(find.text('尚未确认'), findsOneWidget);
     expect(find.text('47 毫秒'), findsNothing);
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
-  });
-
-  testWidgets('local icon opens engine details without consulting a remote link', (tester) async {
-    var localDetails = 0;
-    var switches = 0;
-    var linkWatches = 0;
-    await _pump(
-      tester,
-      host: HostRef.local,
-      onHost: () => switches++,
-      onLocalDetails: () => localDetails++,
-      onWatchLink: () => linkWatches++,
-    );
-    expect(find.byTooltip('本机引擎'), findsOneWidget);
-    expect(find.byTooltip('网络详情'), findsNothing);
-    await tester.tap(find.byKey(_detailsKey));
-    await _frames(tester);
-    expect(localDetails, 1);
-    expect(switches, 0);
-    expect(linkWatches, 0);
-    expect(find.byType(RemoteNetworkDetailsSheet), findsNothing);
-    await tester.tap(find.byKey(_switcherKey));
-    expect(switches, 1);
   });
 
   testWidgets('SSH details do not claim automatic routing or expose a synthetic P2P measurement', (tester) async {
