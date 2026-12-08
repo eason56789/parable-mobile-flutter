@@ -71,7 +71,7 @@
   "updateSystemInstallerFailed": "Couldn't open the system installer",
   "updateExportApk": "Save the package",
   "updateExportApkTitle": "Save the package?",
-  "updateExportApkMessage": "Copies the verified package to Downloads/DSH-Go so you can re-sign and install it (e.g., with MT Manager).\n\nNote: self-signed builds won't match our official signature, so future in-app updates will always fail with a signature mismatch and need manual re-signing.\n\nIf the system just blocks installs (e.g., Xiaomi), try Shizuku or on-device ADB under “Installation route” first—no re-signing needed.",
+  "updateExportApkMessage": "Copies the verified package to Downloads/Parable so you can re-sign and install it (e.g., with MT Manager).\n\nNote: self-signed builds won't match our official signature, so future in-app updates will always fail with a signature mismatch and need manual re-signing.\n\nIf the system just blocks installs (e.g., Xiaomi), try Shizuku or on-device ADB under “Installation route” first—no re-signing needed.",
   "updateExportApkDone": "Saved to Downloads/{path}",
   "updateExportApkFailed": "Couldn't save the package",
   "updateStarProject": "Star it",

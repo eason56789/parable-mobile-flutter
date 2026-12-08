@@ -335,7 +335,7 @@
   "featuresExportRemoteHint": "Logs aren’t available over Parable Remote. Export them from Parable Web on your computer.",
   "featuresExportShareHint": "Attach to feedback or send to yourself",
   "featuresExportSaveDownloads": "Save to Downloads",
-  "featuresExportDownloadsHint": "Save in Downloads/DSH-Go",
+  "featuresExportDownloadsHint": "Save in Downloads/Parable",
   "featuresExportContents": "All records and attachments from this chat and its subagents",
   "featuresSkillUseHere": "Use in chat",
   "featuresSkillUseNew": "New chat",
