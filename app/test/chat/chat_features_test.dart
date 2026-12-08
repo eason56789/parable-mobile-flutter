@@ -422,7 +422,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('composer-model')));
       await pumpFrames(tester, 8);
       expect(find.text('需要 API Key'), findsOneWidget);
-      expect(find.text('填写 API Key'), findsOneWidget);
+      // Key 在电脑上填，手机上不再有这一入口。
+      expect(find.text('填写 API Key'), findsNothing);
       expect(harness.balanceRequests, isEmpty);
     });
   });

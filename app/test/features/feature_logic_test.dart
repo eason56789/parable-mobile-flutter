@@ -142,7 +142,6 @@ void main() {
           'workspaces',
           'terminal',
           'files',
-          'models',
           'agent-loop',
           'web-search',
           'shell-settings',
@@ -154,8 +153,6 @@ void main() {
           'cot-translation',
           'voice-input',
           'account',
-          'community',
-          'ds-bot',
           'share-profile',
         ]),
       );

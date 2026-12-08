@@ -343,9 +343,9 @@ void main() {
         ),
       );
       expect(find.text('需要 API Key'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, '填写 API Key'), findsOneWidget);
-      // The other way in: a provider with its own Base URL and key.
-      expect(find.widgetWithText(TextButton, '添加其他渠道'), findsOneWidget);
+      // Key 现在在电脑上填：这里只剩「添加其他渠道」一条路，不再弹填写页。
+      expect(find.widgetWithText(FilledButton, '添加其他渠道'), findsOneWidget);
+      expect(find.text('填写 API Key'), findsNothing);
     });
 
     testWidgets('set up but empty: one way to the channels page', (tester) async {
