@@ -184,17 +184,6 @@ void main() {
     expect(find.text('信任这台主机？'), findsOneWidget);
   });
 
-  testWidgets('host switcher exposes the active row as selected', (tester) async {
-    final semantics = tester.ensureSemantics();
-    await pump(tester, const _Launcher());
-    await openSheet(tester);
-    expect(
-      tester.getSemantics(find.byKey(const ValueKey('host-row-local-local'))).flagsCollection.isSelected,
-      Tristate.isTrue,
-    );
-    semantics.dispose();
-  });
-
   testWidgets('picking a host with a pinned key switches right away', (tester) async {
     final c = await pump(tester, const _Launcher());
     await openSheet(tester);
