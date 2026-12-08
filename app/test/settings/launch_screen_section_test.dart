@@ -119,7 +119,9 @@ void main() {
       ),
     );
     // Prefs and the thumbnail are real I/O: let them land, a frame at a time.
-    for (var i = 0; i < 8; i++) {
+    // 20 × 60ms rather than 8: the PNG decode of a 540×960 photo took longer
+    // than half a second on a loaded machine, and the frame was still absent.
+    for (var i = 0; i < 20; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
       await tester.pump();
     }
