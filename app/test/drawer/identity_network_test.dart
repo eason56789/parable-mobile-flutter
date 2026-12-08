@@ -70,7 +70,6 @@ Future<ProviderContainer> _pump(
                 width: 320,
                 child: IdentityBar(
                   onHost: onHost ?? () {},
-                  onLocalDetails: onLocalDetails,
                   onFeatures: () {},
                   onSettings: () {},
                 ),

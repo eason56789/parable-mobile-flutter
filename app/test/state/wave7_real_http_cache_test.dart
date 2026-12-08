@@ -9,7 +9,6 @@ import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/plugins/native/native_state.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/account_state.dart';
-import 'package:dsh_app/state/bots_state.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/drawer_view_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
@@ -214,8 +213,6 @@ List<Override> _overrides(DshClient client) => [
     ),
   ),
   workspacePrefsProvider.overrideWith(() => SwitchWorkspacePrefs(const WorkspacePrefs(loaded: true, selected: 'w'))),
-  dsBotOwnedSessionsProvider.overrideWithValue(const {}),
-  dsBotApiFactoryProvider.overrideWithValue((_) => null),
   localRuntimeProvider.overrideWith(() => FakeRuntime(const LocalRuntimeState(loaded: true, status: runningStatus))),
   settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
   accountProvider.overrideWith(() => FixedAccount(const AccountState(phase: AccountPhase.signedOut))),

@@ -88,23 +88,6 @@ void main() {
       expect(index.search('First').single.synonym, 'First');
     });
 
-    test('iOS search keeps the available PiP setting and filters unsupported renderer controls', () {
-      List<String?> ids(String query) => [
-        for (final hit in searchSettings(
-          query,
-          spots: SettingsIndex.spots,
-          features: const [],
-          zh: _zh,
-          en: _en,
-          androidFeatures: false,
-          ios: true,
-        ))
-          hit.spot?.id,
-      ];
-      expect(ids('桌面宠物'), contains(Spots.petOutsideApp.id));
-      expect(ids('悬浮窗里显示'), isNot(contains(Spots.petOverlayShows.id)));
-    });
-
     test('Android system commands find the phone page, not the engine shell', () {
       final androidShell = SettingsIndex.entry(SettingsPageId.phoneAndroidShell);
       for (final query in ['Android Shell', '系统命令', 'system-command']) {
@@ -156,14 +139,12 @@ void main() {
 
     test('renamed pages answer to their old names', () {
       for (final (old, page) in [
-        ('模型渠道', SettingsPageId.models),
-        ('引擎设置', SettingsPageId.engineParams),
+        ('模型渠道', SettingsPageId.engineParams),
         ('语音识别', SettingsPageId.voice),
         ('通用设置', SettingsPageId.interface),
       ]) {
         expect(_ids(old), contains(SettingsIndex.entry(page).id), reason: old);
       }
-      expect(_ids('引擎'), contains(SettingsIndex.entry(SettingsPageId.engine).id));
     });
 
     test('「别问我」 and 「自动执行命令」 both find 权限', () {
@@ -178,11 +159,6 @@ void main() {
       final ids = _ids('api key');
       expect(ids, contains(SettingsIndex.entry(SettingsPageId.account).id));
       expect(ids, contains(Spots.webSearchKey.id));
-    });
-
-    test('「宠物」: the pets page first', () {
-      expect(_ids('宠物').first, SettingsIndex.entry(SettingsPageId.pets).id);
-      expect(_ids('pets').first, SettingsIndex.entry(SettingsPageId.pets).id);
     });
 
     test('a title beats a synonym, a synonym the path; frequent wins a tie', () {

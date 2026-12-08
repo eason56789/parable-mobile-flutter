@@ -5,8 +5,6 @@
 
 import 'package:dsh_app/links/page_links.dart';
 import 'package:dsh_app/l10n/l10n.dart';
-import 'package:dsh_app/pets/pet_prefs.dart';
-import 'package:dsh_app/pets/pet_signals.dart';
 import 'package:dsh_app/remote/relay/dsh_remote_backend.dart';
 import 'package:dsh_app/remote/relay/webrtc_peer.dart';
 import 'package:dsh_app/remote/secret_store.dart';
@@ -16,23 +14,15 @@ import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/features_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
-import 'package:dsh_app/state/onboarding_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
-import 'package:dsh_app/ui/engine/engine_screen.dart';
 import 'package:dsh_app/ui/features/all_features_page.dart';
 import 'package:dsh_app/ui/features/feature_catalog.dart';
 import 'package:dsh_app/ui/features/permission_page.dart';
 import 'package:dsh_app/ui/notify/background_net_host.dart';
 import 'package:dsh_app/ui/notify/background_pause_host.dart';
-import 'package:dsh_app/ui/onboarding/access_step.dart';
-import 'package:dsh_app/ui/onboarding/connect_page.dart';
-import 'package:dsh_app/ui/onboarding/runtime_setup_page.dart';
-import 'package:dsh_app/ui/pets/overlay_settings_tile.dart';
-import 'package:dsh_app/ui/pets/pet_settings_page.dart';
 import 'package:dsh_app/ui/phone/phone_control_screen.dart';
 import 'package:dsh_app/ui/phone/system_actions_page.dart';
 import 'package:dsh_app/ui/plugins/native/native_taps.dart' show openNativePage;
-import 'package:dsh_app/ui/safe_mode/engine_failure_card.dart';
 import 'package:dsh_app/ui/settings/appearance/app_icon_picker.dart';
 import 'package:dsh_app/ui/settings/appearance/appearance_page.dart';
 import 'package:dsh_app/ui/settings/appearance/icon_shortcut_sheet.dart';
@@ -53,10 +43,8 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../onboarding/parallel_setup_support.dart';
-import '../pets/support.dart' show FixedPetPrefs, diskPack;
 import '../phone/support.dart' show FixedActiveHost, FixedHosts;
-import '../safe_mode/support.dart' show FakeBridge, failedAt;
+import '../safe_mode/support.dart' show FakeBridge;
 import '../shell/golden_harness.dart';
 
 const _pages = {
@@ -78,11 +66,6 @@ const _rows = {
   'phone-background-guide',
   'phone-files',
   'permission-phone-confirm',
-  'pet-outside-app',
-  'pet-display-when',
-  'pet-overlay-shows',
-  'pet-overlay-framing',
-  'auto-safe',
   'feel-sounds',
   'feel-launch-sound',
 };
@@ -375,7 +358,7 @@ void main() {
       expect(resolve('phone-confirm', android: false), isA<PermissionPage>());
       expect(resolve('phone-files', android: false), isNull);
       expect(resolve('system-actions', android: false), isA<SystemActionsPage>());
-      expect(resolve('engine', android: false), isA<EngineScreen>());
+      expect(resolve('engine-settings', android: false), isNotNull);
       expect(resolve('background', android: false), isA<BackgroundGuidePage>());
       expect(resolve('system-permissions', android: false), isA<SystemAccessPage>());
     });
@@ -438,30 +421,6 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
       });
     }
-  });
-
-  group('宠物设置', () {
-    List<Override> pets() => [
-      petPackProvider.overrideWith((ref, id) async => diskPack(id)),
-      petPrefsProvider.overrideWith(() => FixedPetPrefs(const PetPrefs(loaded: true))),
-    ];
-
-    testWidgets('on Android: App 外显示', (tester) async {
-      await _pump(tester, const PetSettingsPage(), android: true, overrides: pets());
-      expect(find.byType(PetOverlaySettingsSection), findsOneWidget);
-    });
-
-    testWidgets('on HarmonyOS: the in-app pet\'s rows only', (tester) async {
-      await _pump(tester, const PetSettingsPage(), android: false, overrides: pets());
-      expect(find.byType(PetOverlaySettingsSection), findsNothing);
-      expect(find.text(_zh.botsPetSize), findsOneWidget);
-      expect(find.text(_zh.botsPetQuiet), findsOneWidget);
-    });
-
-    testWidgets('on iOS: the optional out-of-app pet section remains available', (tester) async {
-      await _pump(tester, const PetSettingsPage(), android: false, os: 'ios', overrides: pets());
-      expect(find.byType(PetOverlaySettingsSection), findsOneWidget);
-    });
   });
 
   group('主题', () {
@@ -586,137 +545,6 @@ void main() {
       expect(find.text(_zh.hubPermissionPhone), findsNothing);
       expect(find.text(_zh.hubPermissionPhoneConfirm), findsNothing);
       expect(find.text(_zh.hubSettingsPhoneFiles), findsNothing);
-    });
-  });
-
-  group('引擎', () {
-    List<Override> bridge() => [runtimeBridgeProvider.overrideWithValue(FakeBridge())];
-
-    testWidgets('on Android: safe mode, reset and uninstall', (tester) async {
-      await _pump(tester, const EngineScreen(), android: true, overrides: bridge());
-      expect(find.text(_zh.phoneEngineReset), findsOneWidget);
-      expect(find.text(_zh.phoneSafeAutoSettingsHint), findsOneWidget);
-      expect(find.text(_zh.engineStartReopensApp), findsNothing);
-    });
-
-    testWidgets('on HarmonyOS: reset, uninstall and safe mode by hand, and it says what starting again does', (
-      tester,
-    ) async {
-      await _pump(tester, const EngineScreen(), android: false, overrides: bridge());
-      expect(find.text(_zh.phoneEngineReset), findsOneWidget);
-      expect(find.text(_zh.localEnvUninstall), findsOneWidget);
-      expect(find.text(_zh.phoneSafeStartSettings), findsOneWidget);
-      expect(find.text(_zh.phoneSafeAutoSettingsHint), findsNothing, reason: 'nothing there switches it on by itself');
-      expect(find.text(_zh.engineStartReopensApp), findsOneWidget);
-    });
-
-    testWidgets('on Android: 后台保活 under 更多', (tester) async {
-      await _pump(tester, const EngineScreen(), android: true, overrides: bridge());
-      expect(find.byKey(const SpotKey('page:background')), findsOneWidget);
-    });
-
-    testWidgets('on HarmonyOS, a build that may ask for a long task: its hint says so', (tester) async {
-      tester.view.devicePixelRatio = 2;
-      tester.view.physicalSize = const Size(390 * 2, 3600 * 2);
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        goldenApp(
-          home: const EngineScreen(),
-          brightness: Brightness.light,
-          overrides: [
-            ..._on(android: false, status: const RuntimeStatus(phase: RuntimePhase.running, longTaskEligible: true)),
-            ...bridge(),
-          ],
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text(_zh.harmonyEngineBackgroundHintLong), findsOneWidget);
-      expect(find.text(_zh.harmonyEngineBackgroundHint), findsNothing);
-    });
-
-    testWidgets('on HarmonyOS: 后台运行 under 更多, and what it says is true there', (tester) async {
-      await _pump(tester, const EngineScreen(), android: false, overrides: bridge());
-      expect(find.byKey(const SpotKey('page:background')), findsOneWidget);
-      expect(find.byKey(const SpotKey('page:diagnostics')), findsOneWidget);
-      expect(find.text(_zh.harmonyEngineBackgroundHint), findsOneWidget);
-      expect(find.text(_zh.phoneEngineKeepAliveHint), findsNothing);
-    });
-
-    final killed = RuntimeStatus(
-      phase: RuntimePhase.error,
-      bundledVersion: 'r4',
-      installedVersion: 'r4',
-      failure: RuntimeFailure(kind: FailureKind.killed, at: failedAt),
-    );
-
-    for (final android in [true, false]) {
-      testWidgets('killed: the failure card with android=$android', (tester) async {
-        usePhoneSurface(tester);
-        await tester.pumpWidget(
-          goldenApp(
-            home: const Scaffold(body: EngineFailureCard()),
-            brightness: Brightness.light,
-            overrides: [
-              ..._on(android: android, status: killed),
-              ...bridge(),
-            ],
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(find.text(_zh.phoneFailureKilled), findsOneWidget);
-        expect(find.text(_zh.phoneEngineKeepAlive), findsOneWidget);
-        expect(find.text(_zh.commonRetry), findsOneWidget);
-      });
-    }
-  });
-
-  group('first run', () {
-    final harmony = [operatingSystemProvider.overrideWithValue('ohos')];
-
-    testWidgets('on Android: 外观 → what DSH Go should do → 连接, four steps', (tester) async {
-      final rig = await pumpGate(tester);
-      await chooseThisPhone(tester);
-      expect(find.bySemanticsLabel('第 2 步，共 4 步'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, '继续'));
-      await frames(tester);
-      expect(find.byType(AccessStepPage), findsOneWidget);
-      expect(rig.prefs.setupStep, SetupStep.access);
-    });
-
-    testWidgets('on HarmonyOS: the same four steps, with what it has to offer', (tester) async {
-      final rig = await pumpGate(tester, overrides: harmony);
-      expect(find.bySemanticsLabel('第 1 步，共 4 步'), findsOneWidget);
-      await chooseThisPhone(tester);
-      expect(find.bySemanticsLabel('第 2 步，共 4 步'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, '继续'));
-      await frames(tester);
-      expect(find.byType(AccessStepPage), findsOneWidget);
-      expect(find.bySemanticsLabel('第 3 步，共 4 步'), findsOneWidget);
-      expect(find.text(_zh.accessFeatureAlerts), findsOneWidget);
-      expect(find.text(_zh.accessFeatureVoice), findsOneWidget);
-      expect(find.text(_zh.accessFeaturePhone), findsNothing);
-      expect(rig.prefs.setupStep, SetupStep.access);
-
-      await tester.tap(find.widgetWithText(TextButton, _zh.accessSkip));
-      await frames(tester);
-      expect(find.byType(ConnectPage), findsOneWidget);
-      expect(find.bySemanticsLabel('第 4 步，共 4 步'), findsOneWidget);
-      expect(rig.prefs.setupStep, SetupStep.connect);
-    });
-
-    testWidgets('on HarmonyOS, connected already: past the step, the waiting page', (tester) async {
-      final rig = await pumpGate(
-        tester,
-        settings: const AppSettings(loaded: true, apiKey: 'sk-test'),
-        overrides: harmony,
-      );
-      await chooseThisPhone(tester);
-      await tester.tap(find.widgetWithText(FilledButton, '继续'));
-      await frames(tester);
-      await tester.tap(find.widgetWithText(TextButton, _zh.accessSkip));
-      await frames(tester);
-      expect(find.byType(RuntimeSetupPage), findsOneWidget);
-      expect(rig.prefs.setupStep, SetupStep.finishing);
     });
   });
 

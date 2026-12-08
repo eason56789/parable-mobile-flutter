@@ -246,7 +246,7 @@ void main() {
         'permissions': 'SECRET-PERM',
       }),
     );
-    final data = CachedSessions(sessions: [source], bots: const [], workspaceVersion: 'v', scoped: true);
+    final data = CachedSessions(sessions: [source], workspaceVersion: 'v', scoped: true);
     final row = data.sessions.single;
     expect(row.running, isFalse);
     expect(row.agentAvailable, isFalse);

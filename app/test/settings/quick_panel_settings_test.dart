@@ -110,7 +110,6 @@ void main() {
     await _openSheet(tester);
     expect(_rows(tester), [
       DrawerDestination.plugins,
-      DrawerDestination.engine,
       DrawerDestination.settings,
       DrawerDestination.web,
       DrawerDestination.remote,
@@ -125,11 +124,11 @@ void main() {
 
     await tester.tap(_sheetRow(DrawerDestination.remote));
     await _settle(tester);
-    expect(await _stored(), ['plugins', 'engine', 'settings', 'remote']);
-
-    await tester.tap(_sheetRow(DrawerDestination.engine));
-    await _settle(tester);
     expect(await _stored(), ['plugins', 'settings', 'remote']);
+
+    await tester.tap(_sheetRow(DrawerDestination.plugins));
+    await _settle(tester);
+    expect(await _stored(), ['settings', 'remote']);
     expect(_container(tester).read(quickPanelProvider).items, [
       DrawerDestination.plugins,
       DrawerDestination.settings,
@@ -137,14 +136,14 @@ void main() {
     ]);
 
     // Unticked, a row stays where it is until the sheet is opened again.
-    expect(_rows(tester).take(2), [DrawerDestination.plugins, DrawerDestination.engine]);
-    await tester.tap(_sheetRow(DrawerDestination.engine));
+    expect(_rows(tester).take(2), [DrawerDestination.plugins, DrawerDestination.settings]);
+    await tester.tap(_sheetRow(DrawerDestination.plugins));
     await _settle(tester);
-    expect(await _stored(), ['plugins', 'engine', 'settings', 'remote']);
+    expect(await _stored(), ['settings', 'remote']);
 
     await tester.binding.handlePopRoute();
     await _settle(tester);
-    expect(find.descendant(of: find.byKey(_itemsRow), matching: find.text('插件、本机引擎、设置、远程主机')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(_itemsRow), matching: find.text('插件、设置、远程主机')), findsOneWidget);
   });
 
   testWidgets('the handle reorders; what is ticked is stored in the rows\' order', (tester) async {
@@ -152,23 +151,23 @@ void main() {
     await _openSheet(tester);
 
     await _drag(tester, DrawerDestination.settings, -2);
-    expect(_rows(tester).take(3), [DrawerDestination.settings, DrawerDestination.plugins, DrawerDestination.engine]);
-    expect(await _stored(), ['settings', 'plugins', 'engine']);
+    expect(_rows(tester).take(3), [DrawerDestination.settings, DrawerDestination.plugins, DrawerDestination.remote]);
+    expect(await _stored(), ['settings', 'plugins']);
 
     // An unticked row moved up, then ticked, takes the place it was put in.
     await _drag(tester, DrawerDestination.features, -5);
     expect(_rows(tester).take(3), [DrawerDestination.settings, DrawerDestination.features, DrawerDestination.plugins]);
-    expect(await _stored(), ['settings', 'plugins', 'engine']);
+    expect(await _stored(), ['settings', 'plugins']);
     await tester.tap(_sheetRow(DrawerDestination.features));
     await _settle(tester);
-    expect(await _stored(), ['settings', 'features', 'plugins', 'engine']);
+    expect(await _stored(), ['settings', 'features', 'plugins']);
     expect(_container(tester).read(quickPanelProvider).items.first, DrawerDestination.settings);
   });
 
   testWidgets('nothing ticked: the row says so and there is no panel; ticking brings it back', (tester) async {
     await _pump(tester);
     await _openSheet(tester);
-    for (final d in [DrawerDestination.plugins, DrawerDestination.engine, DrawerDestination.settings]) {
+    for (final d in [DrawerDestination.plugins, DrawerDestination.remote, DrawerDestination.settings]) {
       await tester.tap(_sheetRow(d));
       await _settle(tester);
     }
@@ -252,7 +251,6 @@ void main() {
       'web',
       'remote',
       'plugins',
-      'engine',
       'settings',
       'settingsSearch',
       'features',

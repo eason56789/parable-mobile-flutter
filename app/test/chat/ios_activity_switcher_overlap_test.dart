@@ -23,7 +23,7 @@ void main() {
         Scaffold(
           body: ValueListenableBuilder<RunActivity>(
             valueListenable: activity,
-            builder: (_, value, _) => ActivityStrip(activity: value, whale: false),
+            builder: (_, value, _) => ActivityStrip(activity: value),
           ),
         ),
       ),

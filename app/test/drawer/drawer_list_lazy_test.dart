@@ -59,7 +59,7 @@ Future<ProviderContainer> _pump(
     goldenApp(
       brightness: Brightness.light,
       overrides: [
-        drawerScopeProvider.overrideWithValue(DrawerScope(sessions: sessions, bots: const [], scoped: false)),
+        drawerScopeProvider.overrideWithValue(DrawerScope(sessions: sessions, scoped: false)),
         workspacesProvider.overrideWith(() => workspaces ?? _Workspaces()),
         currentSessionProvider.overrideWith(() => FakeCurrentSession(null)),
         pendingInteractionsProvider.overrideWith(() => FixedPending(const {})),
