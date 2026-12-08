@@ -181,7 +181,7 @@ internal class MainScreenDriver(private val service: PhoneA11yService, private v
     override fun availability(): Availability = (when {
         !published() ->
             // l10n:keep agent screen result
-            Availability(false, "DSH 的无障碍服务没有连接。请用户到 系统设置 → 无障碍 里重新打开「DSH 手机操控」。", AppStrings.get(service, R.string.phone_availability_disconnected))
+            Availability(false, "Parable 的无障碍服务没有连接。请用户到 系统设置 → 无障碍 里重新打开「Parable 手机操控」。", AppStrings.get(service, R.string.phone_availability_disconnected))
         // l10n:keep agent screen result
         !power.isInteractive -> Availability(false, "屏幕已关闭。DSH 只在亮屏、解锁时操作手机，请用户点亮并解锁。", AppStrings.get(service, R.string.phone_availability_screen_off))
         // l10n:keep agent screen result
@@ -953,7 +953,7 @@ internal class MainScreenDriver(private val service: PhoneA11yService, private v
         synchronized(lock) {
             availability().let { if (!it.ok) return ActionResult(false, it.reason!!) }
             // l10n:keep agent screen result
-            if (packageName == ownPackage && !lifted.ownApp) return ActionResult(false, "DSH 自己不需要打开。")
+            if (packageName == ownPackage && !lifted.ownApp) return ActionResult(false, "Parable 自己不需要打开。")
             val name = label(packageName) ?: packageName
             val intent = service.packageManager.getLaunchIntentForPackage(packageName)
                 // l10n:keep agent screen result

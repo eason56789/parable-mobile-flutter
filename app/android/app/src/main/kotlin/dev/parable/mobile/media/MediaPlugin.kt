@@ -199,7 +199,7 @@ class MediaPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         val mime = call.argument<String>("mime") ?: ""
         if (mime !in IMAGE_TYPES) return result.error("invalid", "not a gallery image type: $mime", null)
         val given = call.argument<String>("name")?.trim().orEmpty()
-        val name = if (given.isEmpty()) "DSH_${System.currentTimeMillis()}.${IMAGE_TYPES.getValue(mime)}" else FilesPlugin.safeName(given)
+        val name = if (given.isEmpty()) "Parable_${System.currentTimeMillis()}.${IMAGE_TYPES.getValue(mime)}" else FilesPlugin.safeName(given)
         enqueueSave(result) { saveNow(bytes, name, mime) }
     }
 
@@ -400,7 +400,7 @@ class MediaPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
 
         /** The gallery album: `Pictures/DSH Go`, the app's name as galleries show it (downloads go to
          *  `Download/DSH-Go`, a path the agent types). */
-        private const val ALBUM = "DSH Go"
+        private const val ALBUM = "Parable"
         private const val STORAGE_REQUEST = 0x5d7
         private const val READ_REQUEST = 0x5d8
 
