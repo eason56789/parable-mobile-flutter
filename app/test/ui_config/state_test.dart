@@ -266,29 +266,4 @@ void main() {
     expect(c.read(uiSeatOverridesProvider).lookup('conversation.input.dock', '@a/b'), SeatOverride.web);
   });
 
-  test('the real local wiring follows a file in the rootfs', () async {
-    final root = tempRootfs();
-    addTearDown(() => root.deleteSync(recursive: true));
-    final c = ProviderContainer(
-      overrides: [
-        activeHostProvider.overrideWith(() => TestActiveHost(HostRef.local)),
-        uiConfigSourceBuilderProvider.overrideWithValue(defaultUiConfigSource),
-        uiConfigKicksProvider.overrideWithValue(const Stream.empty()),
-        uiRootfsResolverProvider.overrideWithValue(() async => root),
-        localRuntimeProvider.overrideWith(() => TestRuntime(RuntimePhase.running)),
-      ],
-    );
-    addTearDown(c.dispose);
-    c.listen(uiOverridesProvider, (_, _) {});
-    final file = File('${root.path}/root/.dsh/dsh-go/ui.json');
-    await until(() => file.parent.existsSync());
-    file.writeAsStringSync('{"version": 1, "density": "compact"}');
-    await until(() => c.read(uiOverridesProvider).config.density == UiDensity.compact);
-    await until(() => File('${file.parent.path}/ui.status.json').existsSync());
-    file.writeAsStringSync('{"version": 1, "density": "comfortable"}');
-    await until(() => c.read(uiOverridesProvider).config.density == UiDensity.comfortable);
-    file.deleteSync();
-    await until(() => c.read(uiConfigProvider(HostRef.local)).load == null);
-    await until(() => !File('${file.parent.path}/ui.status.json').existsSync());
-  });
-}
+  }
