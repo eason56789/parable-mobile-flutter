@@ -7,7 +7,6 @@ import 'package:dsh_app/state/quick_panel_state.dart';
 import 'package:dsh_app/ui/settings/interface_page.dart';
 import 'package:dsh_app/ui/settings/quick_panel_items_sheet.dart';
 import 'package:dsh_app/ui/shell/sessions_drawer.dart' show DrawerDestination;
-import 'package:dsh_app/ui/theme/app_icons.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -64,24 +63,6 @@ List<DrawerDestination> _rows(WidgetTester tester) {
 
 Future<List<String>?> _stored() async =>
     (await SharedPreferences.getInstance()).getStringList(QuickPanelController.itemsKey);
-
-/// Lifts [destination] by its handle and drops it [rows] rows down (up when
-/// negative), in small steps.
-Future<void> _drag(WidgetTester tester, DrawerDestination destination, int rows) async {
-  final handle = find.descendant(of: _sheetRow(destination), matching: find.byIcon(AppIcons.dragHandle));
-  final finger = await tester.startGesture(tester.getCenter(handle));
-  await tester.pump(const Duration(milliseconds: 100));
-  final height = tester.getSize(_sheetRow(destination)).height;
-  // Small, timed steps: the reorder reads the drag's speed as well as its
-  // distance, so one big jump is ignored.
-  for (var i = 0; i < 24; i++) {
-    await finger.moveBy(Offset(0, height * rows / 24));
-    await tester.pump(const Duration(milliseconds: 30));
-  }
-  await tester.pump(const Duration(milliseconds: 300));
-  await finger.up();
-  await _settle(tester);
-}
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
