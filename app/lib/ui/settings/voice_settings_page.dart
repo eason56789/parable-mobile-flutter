@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../companion/companion_voice_source.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../speech/speech_audio.dart';
 import '../../speech/speech_settings.dart';
+import '../../speech/voice_settings.dart';
 import '../../state/android_features.dart';
 import '../../state/streaming_asr_model_state.dart';
 import '../../state/streaming_asr_state.dart' show SystemAsrReadiness, ohosStreamingAsrReadyProvider;
@@ -15,9 +15,7 @@ import '../../state/voice_model_state.dart';
 import '../../state/voice_settings.dart';
 import '../../state/voice_state.dart';
 import '../common/app_dialog.dart';
-import '../companion/companion_voice_page.dart';
 import '../providers/provider_widgets.dart';
-import '../speech/call/call_backdrop.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
@@ -32,16 +30,14 @@ String voiceModeLabel(L10n l10n, VoiceMode mode) => switch (mode) {
 };
 
 /// The 朗读 voice in a few words, for its row.
-String speechVoiceLabel(L10n l10n, CompanionVoiceSettings? voice) => switch (voice) {
+String speechVoiceLabel(L10n l10n, VoiceSettings? voice) => switch (voice) {
   null => '',
-  CompanionVoiceSettings(source: CompanionVoiceSource.deepseek, deepseekVoice: 'tide') =>
+  VoiceSettings(source: VoiceSource.deepseek, deepseekVoice: 'tide') =>
     '${l10n.speechVoiceDeepseek} · ${l10n.speechVoiceTideShort}',
-  CompanionVoiceSettings(source: CompanionVoiceSource.deepseek) =>
+  VoiceSettings(source: VoiceSource.deepseek) =>
     '${l10n.speechVoiceDeepseek} · ${l10n.speechVoiceStellaShort}',
-  CompanionVoiceSettings(source: CompanionVoiceSource.system) => l10n.companionVoiceSystem,
-  CompanionVoiceSettings(source: CompanionVoiceSource.preset) => voice.presetInfo.name,
-  CompanionVoiceSettings(source: CompanionVoiceSource.openai) => l10n.companionVoiceOpenai,
-  CompanionVoiceSettings(source: CompanionVoiceSource.custom) => l10n.companionVoiceCustom,
+  VoiceSettings(source: VoiceSource.system) => l10n.companionVoiceSystem,
+  _ => voice.presetInfo.name,
 };
 
 /// The model's name as its authors write it (not translated).
@@ -145,11 +141,8 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
               key: const ValueKey('speech-voice'),
               icon: AppIcons.readAloud,
               tinted: false,
-              spot: SettingsIndex.entry(SettingsPageId.voiceReading),
+              title: l10n.speechVoiceTitle,
               value: Text(speechVoiceLabel(l10n, ref.watch(speechVoiceSettingsProvider))),
-              onTap: () =>
-                  Navigator.of(context)
-                      .push(MaterialPageRoute<void>(builder: (_) => const CompanionVoicePage(shared: true))),
             ),
           ],
         ),
@@ -213,9 +206,10 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
               value: Text(switch (call.backdrop) {
                 CallBackdrop.sea => l10n.speechBackdropSea,
                 CallBackdrop.image => l10n.speechBackdropImage,
-                CallBackdrop.companion => l10n.speechBackdropCompanion,
               }),
-              onTap: () => unawaited(showCallBackdropSheet(context)),
+              onTap: () => unawaited(
+                ref.read(callSettingsProvider.notifier).edit((s) => s.copyWith(backdrop: CallBackdrop.image)),
+              ),
             ),
             SettingsSwitchTile(
               key: const ValueKey('speech-call-barge-in'),
@@ -228,7 +222,11 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
               key: const ValueKey('speech-call-pause'),
               title: l10n.speechCallPause,
               subtitle: l10n.speechCallPauseHint,
-              segments: callPauseSegments(l10n),
+              segments: [
+                PillSegment(CallPause.quick, l10n.speechCallPauseQuick),
+                PillSegment(CallPause.normal, l10n.speechCallPauseNormal),
+                PillSegment(CallPause.patient, l10n.speechCallPausePatient),
+              ],
               selected: call.pause,
               onChanged: (pause) => unawaited(calls.edit((saved) => saved.copyWith(pause: pause))),
             ),

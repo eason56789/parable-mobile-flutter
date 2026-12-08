@@ -11,7 +11,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show FontLoader;
 
 import '../../../l10n/l10n.dart';
-import '../../../pets/pet_name_alias.dart';
 import '../../../themes/theme_library.dart';
 import '../../../themes/theme_pack.dart';
 import '../../../themes/theme_pack_validator.dart';
@@ -19,6 +18,12 @@ import '../../theme/accent.dart';
 import 'theme_packs_section.dart' show themeImportProblemText;
 
 enum ThemeFontRole { ui, reading, heading, code }
+
+/// A file name as a theme pack compares it: case-folded, with the full-width
+/// ASCII forms (ＡＴＴＲＩＢＵＴＥＳ …) folded onto the plain ones.
+String _fileAlias(String name) => String.fromCharCodes(
+  name.toLowerCase().codeUnits.map((c) => c >= 0xFF01 && c <= 0xFF5E ? c - 0xFEE0 : c),
+);
 
 /// Where a bundled image is used; [stem] names the file it is stored as.
 enum ThemeImageSlot {
@@ -567,13 +572,13 @@ class ThemeStudioController extends ChangeNotifier {
   String _fontNameFor(String base, String extension, Uint8List bytes) {
     for (var n = 1; ; n++) {
       final name = n == 1 ? '$base$extension' : '$base-$n$extension';
-      final alias = petNameAlias(name);
-      final picked = assets.keys.where((k) => petNameAlias(k) == alias).firstOrNull;
+      final alias = _fileAlias(name);
+      final picked = assets.keys.where((k) => _fileAlias(k) == alias).firstOrNull;
       if (picked != null) {
         if (listEquals(assets[picked], bytes)) return picked;
         continue;
       }
-      final saved = _onDisk.where((k) => petNameAlias(k) == alias).firstOrNull;
+      final saved = _onDisk.where((k) => _fileAlias(k) == alias).firstOrNull;
       if (saved == null) return name;
       try {
         if (listEquals(File('${_pack.folderPath}/$saved').readAsBytesSync(), bytes)) return saved;

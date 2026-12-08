@@ -262,18 +262,15 @@ String? readWorkspaceVersion(Workspace workspace) {
 final class CachedSessions extends ReadListData {
   CachedSessions({
     required List<SessionSummary> sessions,
-    required List<SessionSummary> bots,
     required this.workspaceVersion,
     required this.scoped,
     String? workspaceLabel,
   }) : sessions = _copy(sessions),
-       bots = _copy(bots),
        workspaceLabel = ReadListData.optional(workspaceLabel, 512) {
-    ReadListData.rows(sessions.length + bots.length);
+    ReadListData.rows(sessions.length);
   }
 
   final List<SessionSummary> sessions;
-  final List<SessionSummary> bots;
   final String? workspaceVersion;
   final bool scoped;
   final String? workspaceLabel;
@@ -301,9 +298,6 @@ final class CachedSessions extends ReadListData {
     'workspaceLabel': workspaceLabel,
     'sessions': [
       for (final s in sessions) {'id': s.sessionId, 'title': s.title, 'updated': s.updatedAt.millisecondsSinceEpoch},
-    ],
-    'bots': [
-      for (final s in bots) {'id': s.sessionId, 'title': s.title, 'updated': s.updatedAt.millisecondsSinceEpoch},
     ],
   };
 }

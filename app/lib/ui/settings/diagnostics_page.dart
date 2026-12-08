@@ -23,15 +23,20 @@ import '../../state/hosts_state.dart';
 import '../../state/sessions_state.dart';
 import '../common/risk_notice.dart';
 import '../common/list_page_row.dart';
-import '../engine/diagnostics_export_card.dart';
-import '../engine/engine_screen.dart' show shortRuntimeVersion;
-import '../engine/engine_status.dart';
 import '../shell/page_frame.dart';
 import '../phone/phone_control_screen.dart';
 import '../theme/app_icons.dart';
 import 'settings_widgets.dart';
 import 'direct_engine_settings.dart';
 import '../common/brief_notice.dart';
+
+/// An engine version as the notices write it: the first line, shortened to
+/// the version when it looks like one (`0.4.2 (abcdef…)` → `0.4.2`).
+String shortRuntimeVersion(String? version) {
+  if (version == null) return '—';
+  final line = version.split('\n').first.trim();
+  return line.length <= 24 ? line : '${line.substring(0, 24)}…';
+}
 
 /// Self-service diagnostics: what the app knows about the runtime and the
 /// connection, plus a copyable report with every secret redacted.
@@ -112,7 +117,7 @@ class DiagnosticsPage extends ConsumerWidget {
         SettingsSection(
           title: l10n.pluginsRuntime,
           children: [
-            InfoRow(label: l10n.commonStatus, value: EngineStatusView.of(runtime).label),
+            InfoRow(label: l10n.commonStatus, value: status.phase.name),
             InfoRow(label: l10n.pluginsArchitecture, value: status.abi ?? '—', mono: true),
             InfoRow(label: l10n.pluginsBundledVersion, value: shortRuntimeVersion(status.bundledVersion), mono: true),
             InfoRow(
@@ -138,9 +143,9 @@ class DiagnosticsPage extends ConsumerWidget {
         const AutomaticDiagnosticsSection(),
         // Android reads the system log through a privileged channel; HarmonyOS, this app's own window.
         const SystemImeDiagnosticsSection(),
-        DiagnosticsExportCard(
+        SettingsSection(
           title: l10n.pluginsExport,
-          extra: [
+          children: [
             ListPageRow(
               icon: AppIcons.copy,
               title: l10n.pluginsCopyDiagnostics,
@@ -155,9 +160,6 @@ class DiagnosticsPage extends ConsumerWidget {
             ),
           ],
         ),
-        // The note belongs to the export card; the next group starts 24 below
-        // it, as groups do.
-        const DiagnosticsBundleNote(),
         if (ref.watch(androidSystemFeaturesProvider)) ...[const SizedBox(height: 24), const DirectEngineSettings()],
       ],
     );

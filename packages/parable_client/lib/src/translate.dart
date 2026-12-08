@@ -215,6 +215,12 @@ Message parableMessageToDsh(Object? json, {required int index}) {
     source: MessageSource.fromJson({
       'kind': role == 'user' ? 'user' : 'model',
       'provider': 'parable',
+      // Parable stores the client's prompt id as `rpc_id`; DSH matches a
+      // stored user message to the optimistic bubble by `source.rpcId`.
+      // Without this the phone keeps drawing 「发送中」 forever next to a
+      // second copy of the same message.
+      if (role == 'user' && map['rpc_id'] is String && (map['rpc_id'] as String).isNotEmpty)
+        'rpcId': map['rpc_id'],
     }),
     toolCallId: _toolCallId(map),
     isError: map['is_error'] == true,

@@ -12,36 +12,27 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../links/app_links.dart';
-import '../../pets/overlay_channel.dart' show petOverlayChannelProvider;
-import '../../pets/pet_overlay_bridge.dart';
 import '../../state/adaptive_layout_state.dart';
 import '../../state/android_features.dart';
 import '../../state/drawer_view_state.dart' show drawerSelectionProvider;
 import '../../state/quick_panel_state.dart';
 import '../../state/sessions_state.dart' show currentSessionProvider;
-import '../bots/bot_alerts.dart';
 import '../chat/chat_screen.dart';
 import '../chat/composer_toast.dart' show composerToastGap;
-import '../engine/engine_screen.dart';
-import '../engine/reset_outcome.dart';
 import '../features/all_features_page.dart';
-import '../forum/forum_link_host.dart';
 import '../notify/background_net_host.dart';
 import '../notify/background_pause_host.dart';
 import '../notify/chat_alert_host.dart';
 import '../notify/voice_model_host.dart';
 import '../plugins/plugins_screen.dart';
-import '../pets/pet_settings_page.dart';
 import '../phone/phone_stop_watcher.dart';
 import '../phone/system_actions_host.dart';
 import '../remote/host_switcher.dart' show showHostSheet;
 import '../remote/remote_screen.dart';
-import '../safe_mode/safe_mode_notice_listener.dart';
 import '../session/session_detail_page.dart';
 import '../settings/search/settings_search_page.dart';
 import '../settings/settings_screen.dart';
 import '../share_code/share_code_host.dart';
-import '../tavern/tavern_intake.dart';
 import '../star/star_prompt_host.dart';
 import '../theme/theme.dart';
 import '../update/update_launch_check.dart';
@@ -104,9 +95,6 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
   /// The pulled-over drawer's identity bar height: its notices stand above it.
   final _identityBar = ValueNotifier<double>(0);
 
-  /// 「宠物设置」 from the floating pet's menu (every tap, not deduplicated).
-  StreamSubscription<void>? _petSettings;
-
   @override
   void initState() {
     super.initState();
@@ -118,14 +106,10 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
       final open = _quickPanel.value > 0;
       if (open != _quickPanelOpen) setState(() => _quickPanelOpen = open);
     });
-    _petSettings = ref.read(petOverlayChannelProvider).settingsRequests.listen((_) {
-      if (mounted) unawaited(PetSettingsPage.open(context));
-    });
   }
 
   @override
   void dispose() {
-    unawaited(_petSettings?.cancel());
     _drawer.dispose();
     _quickPanel.dispose();
     _identityBar.dispose();
@@ -238,7 +222,6 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
       DrawerDestination.web => null,
       DrawerDestination.remote => const RemoteScreen(),
       DrawerDestination.plugins => const PluginsScreen(),
-      DrawerDestination.engine => const EngineScreen(),
       DrawerDestination.settings => const SettingsScreen(),
       DrawerDestination.settingsSearch => const SettingsSearchPage(),
       DrawerDestination.features => const AllFeaturesPage(),
@@ -317,10 +300,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
       });
     }
     final chat = widget.chatBuilder?.call(_onMenu) ?? ChatScreen(onOpenDrawer: _onMenu, backdrop: false);
-    // The floating pet outside the app hears every pet state.
-    ref.listen<void>(petOverlayBridgeProvider, (_, _) {});
-    return SafeModeNoticeListener(
-      child: PhoneStopWatcher(
+    return PhoneStopWatcher(
         child: PopScope(
           canPop: !_open && !_quickPanelOpen && !(selecting && sidebar),
           onPopInvokedWithResult: (didPop, _) {
@@ -360,8 +340,6 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                         if (ref.watch(operatingSystemProvider) == 'ohos') ...[
                           // 系统操作: its session and a handoff's prompt (draws nothing here).
                           const SystemActionsHost(),
-                          // How a reset asked for before the app reopened came out (draws nothing).
-                          const ResetReceiptHost(),
                         ],
                       ],
                       // Daily update check + install resume (draws nothing).
@@ -374,14 +352,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                       const LinkHost(),
                       // Share codes (分享码): registers its links and files with the router.
                       const ShareCodeHost(),
-                      // Character cards opened with the app: into 酒馆.
-                      const TavernIntakeHost(),
                       // Share sheet, launcher shortcuts, the tile: into the chat (draws nothing).
                       SystemEntryHost(onReveal: _revealChat),
-                      // Forum links (sign-in return, topics): registers them with the router.
-                      const ForumLinkHost(),
-                      // DS Bot: keeps its feed and notifications alive with the shell.
-                      const BotAlertsHost(),
                       ExcludeSemantics(
                         excluding: _open || _quickPanelOpen,
                         child: _SideParallax(
@@ -467,7 +439,6 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
             ),
           ),
         ),
-      ),
     );
   }
 }

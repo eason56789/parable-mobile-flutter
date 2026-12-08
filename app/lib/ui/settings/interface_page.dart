@@ -12,14 +12,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/android_features.dart';
-import '../../state/app_mode_state.dart';
 import '../../state/engine_settings_state.dart';
 import '../../state/quick_panel_state.dart';
 import '../../state/settings_state.dart';
 import '../../state/table_tint_state.dart';
 import '../../state/ui_mode_state.dart';
 import '../engine_settings/namespace_copy.dart';
-import '../modes/mode_switch.dart';
 import '../engine_settings/schema_form.dart';
 import '../shell/page_frame.dart';
 import '../shell/quick_panel.dart';
@@ -53,24 +51,11 @@ class InterfacePage extends ConsumerWidget {
     final tableTint = ref.watch(tableTintProvider);
     final engine = ref.watch(engineSettingsProvider).value;
     final quickPanel = ref.watch(quickPanelProvider);
-    final startup = ref.watch(appModeProvider.select((s) => s.startup));
     final os = ref.watch(operatingSystemProvider);
     final sounds = os != 'ohos';
     return AppPage.list(
       title: l10n.hubSettingsInterface,
       children: [
-        SettingsSection(
-          title: l10n.modeSheetTitle,
-          children: [
-            SettingsSegmentTile<AppMode>(
-              key: const ValueKey('interface-startup-mode'),
-              title: l10n.modeStartup,
-              segments: [for (final m in AppMode.values) PillSegment(m, appModeShortLabel(l10n, m))],
-              selected: startup,
-              onChanged: (m) => unawaited(ref.read(appModeProvider.notifier).setStartup(m)),
-            ),
-          ],
-        ),
         SettingsSection(
           title: l10n.hubInterfaceHome,
           spot: Spots.uiMode,

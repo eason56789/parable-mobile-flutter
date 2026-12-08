@@ -18,7 +18,7 @@ import 'package:http/http.dart' as http;
 
 import '../connection_state.dart';
 import '../sessions_state.dart';
-import '../workshop_account_state.dart';
+import '../github_account_state.dart' show WorkshopAccountController, WorkshopAccountPhase, WorkshopAccountState;
 import 'github_pulls.dart';
 import 'workspace_git.dart';
 

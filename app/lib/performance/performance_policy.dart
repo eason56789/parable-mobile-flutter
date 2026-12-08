@@ -111,6 +111,8 @@ class PerformanceDefaults {
   });
 
   factory PerformanceDefaults.resolve(PerformanceSnapshot snapshot, PerformancePrefs prefs) {
+    // 轻量档仍然按档位/发热决定：它管的是模糊、背景图和常驻动效这些真正
+    // 吃 GPU 的东西（见 PerformanceDefaults.blur）。
     final light =
         snapshot.thermalLightweight ||
         switch (prefs.mode) {
@@ -118,7 +120,13 @@ class PerformanceDefaults {
           PerformanceMode.full => false,
           PerformanceMode.light => true,
         };
-    final reduceMotion = !(prefs.animations ?? !light);
+    // 过渡动画不再跟着设备档走。
+    //
+    // 以前 `prefs.animations ?? !light`：设备被判成低端（低内存、少核、发热
+    // 降档）就默认关掉全部动效，用户点开设置才发现"动画没了"。可真要说
+    // 慢，慢的是模糊和粒子这类每帧重画的代价，不是页面推入那 240ms 的位移。
+    // 现在只有用户在 设置 → 个性化 里显式关掉才停，档位只管轻量档本身。
+    final reduceMotion = prefs.animations == false;
     return PerformanceDefaults(
       lightweight: light,
       blur: prefs.blur ?? !light,

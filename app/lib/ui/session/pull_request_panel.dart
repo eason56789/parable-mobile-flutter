@@ -14,15 +14,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/account_state.dart' show accountBrowserProvider;
+import '../../state/github_account_state.dart'
+    show WorkshopAccountController, WorkshopAccountError, WorkshopAccountPhase, WorkshopAccountState;
 import '../../state/pull_request/pull_request_state.dart';
-import '../../state/workshop_account_state.dart';
 import '../common/app_sheet.dart';
 import '../common/brief_notice.dart';
 import '../common/list_page_row.dart';
 import '../common/sheet_title_bar.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
-import '../workshop/workshop_sign_in.dart' show showGitHubSignInSheet;
 
 /// What the row says, or null when it should not show.
 String? pullRequestRowValue(L10n l10n, PullRequestLookup lookup, {required bool signedIn}) {
@@ -173,15 +173,10 @@ class PullRequestSheet extends ConsumerWidget {
     showBriefNotice(context, context.l10n.pullRequestOpenFailed);
   }
 
-  Future<void> _signIn(BuildContext context) {
-    final l10n = context.l10n;
-    return showGitHubSignInSheet(
-      context,
-      account: pullRequestAccountProvider,
-      title: l10n.pullRequestSignInTitle,
-      lead: l10n.pullRequestSignInLead,
-    );
-  }
+  /// The device-flow sheet: the code to type, then its outcome. The attempt
+  /// is cancelled when the sheet closes, so a code is never approved unseen.
+  Future<void> _signIn(BuildContext context) =>
+      showAppSheet<void>(context, builder: (_) => _GitHubSignInSheet(account: pullRequestAccountProvider));
 
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {
     try {
@@ -399,6 +394,116 @@ class PullRequestSheet extends ConsumerWidget {
         ],
       ),
     );
+  }
+}
+
+/// Signing in under the pull-request account's own key: start it, show the
+/// code waiting for approval, and say how it ended.
+class _GitHubSignInSheet extends ConsumerStatefulWidget {
+  const _GitHubSignInSheet({required this.account});
+
+  final NotifierProvider<WorkshopAccountController, WorkshopAccountState> account;
+
+  @override
+  ConsumerState<_GitHubSignInSheet> createState() => _GitHubSignInSheetState();
+}
+
+class _GitHubSignInSheetState extends ConsumerState<_GitHubSignInSheet> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final notifier = ref.read(widget.account.notifier);
+      final phase = ref.read(widget.account).phase;
+      if (phase == WorkshopAccountPhase.signedOut) unawaited(notifier.startSignIn());
+    });
+  }
+
+  @override
+  void dispose() {
+    ref.read(widget.account.notifier).cancelSignIn();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final state = ref.watch(widget.account);
+    final failure = switch (state.error) {
+      WorkshopAccountError.expired => l10n.workshopSignInExpired,
+      WorkshopAccountError.denied => l10n.workshopSignInDenied,
+      WorkshopAccountError.network => l10n.workshopSignInNetwork,
+      WorkshopAccountError.unconfigured => l10n.workshopSignInUnconfigured,
+      null => null,
+    };
+
+    Widget note(String text, {Color? color}) => Padding(
+      padding: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 0, SheetTitleBar.inset, 12),
+      child: Text(
+        text,
+        style: theme.textTheme.bodyMedium?.copyWith(color: color ?? theme.colorScheme.onSurfaceVariant),
+      ),
+    );
+
+    final Widget body = switch (state.phase) {
+      WorkshopAccountPhase.awaitingCode => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          note(l10n.workshopSignInSteps),
+          note(state.userCode ?? '', color: theme.colorScheme.onSurface),
+          note(l10n.workshopSignInWaiting),
+        ],
+      ),
+      WorkshopAccountPhase.restoring || WorkshopAccountPhase.signedOut =>
+        state.error == null
+            ? const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))),
+              )
+            : note(failure ?? l10n.commonFailed, color: DshColors.of(context).danger),
+      WorkshopAccountPhase.signedIn => note(l10n.pullRequestSignedIn(state.login ?? '')),
+    };
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SheetHeader(l10n.pullRequestSignInTitle),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  note(l10n.pullRequestSignInLead),
+                  if (state.verificationUri case final uri?)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 0, SheetTitleBar.inset, 12),
+                      child: FilledButton.tonal(
+                        onPressed: () => unawaited(_open(context, uri)),
+                        child: Text(uri.toString()),
+                      ),
+                    ),
+                  body,
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _open(BuildContext context, Uri url) async {
+    final browser = ref.read(accountBrowserProvider);
+    if (await browser.open(url) || !context.mounted) return;
+    showBriefNotice(context, context.l10n.pullRequestOpenFailed);
   }
 }
 

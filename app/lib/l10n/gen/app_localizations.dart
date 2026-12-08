@@ -20859,6 +20859,12 @@ abstract class L10n {
   /// **'帮助与关于'**
   String get hubGroupHelp;
 
+  /// No description provided for @hubGroupData.
+  ///
+  /// In zh, this message translates to:
+  /// **'数据与统计'**
+  String get hubGroupData;
+
   /// No description provided for @hubPersonalization.
   ///
   /// In zh, this message translates to:

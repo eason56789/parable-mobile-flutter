@@ -23,8 +23,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../pets/overlay_channel.dart';
-import '../pets/pet_prefs.dart';
 import '../runtime/background_net.dart' show backgroundSettingsProvider;
 import '../runtime/runtime_bridge.dart' show RuntimePhase;
 import '../runtime/runtime_state.dart';
@@ -50,7 +48,7 @@ const onboardingWantsVoiceKey = VoiceModelController.onboardingKey;
 
 /// What a person picks on first run: things DSH Go does, not permission names.
 /// What [os] offers is [accessFeaturesFor]'s, never all of these.
-enum AccessFeature { files, pet, phone, background, voice, alerts, systemActions }
+enum AccessFeature { files, phone, background, voice, alerts, systemActions }
 
 /// What first run and 系统权限 offer on [os], in their order. HarmonyOS and iOS
 /// have only what works there: their files and windows over other apps aren't
@@ -61,7 +59,6 @@ List<AccessFeature> accessFeaturesFor(String os) => switch (os) {
   'ohos' => const [AccessFeature.alerts, AccessFeature.systemActions, AccessFeature.voice],
   _ when androidSystemFeaturesOn(os) => const [
     AccessFeature.files,
-    AccessFeature.pet,
     AccessFeature.phone,
     AccessFeature.background,
     AccessFeature.voice,
@@ -141,7 +138,6 @@ List<AccessItem> accessItemsFor(AccessFeature feature, String? vendor) {
   final own = vendorSwitches[vendor] ?? const <AccessItem>[];
   final items = switch (feature) {
     AccessFeature.files => [AccessItem.storage],
-    AccessFeature.pet => [AccessItem.overlay],
     AccessFeature.phone => [AccessItem.accessibility, AccessItem.notifications, AccessItem.popup],
     AccessFeature.background => [
       AccessItem.notifications,
@@ -320,7 +316,6 @@ class SystemAccessDriver implements AccessDriver {
     }
     final bridge = ref.read(runtimeBridgeProvider);
     final phone = ref.read(phoneProvider.notifier);
-    final pet = ref.read(petOverlayProvider.notifier);
     final info = _safe(() => ref.read(backgroundSettingsProvider.future));
     final mic = _readMic();
     final storage = _safe(() async => (await bridge.storageStatus()).granted);
@@ -331,10 +326,8 @@ class SystemAccessDriver implements AccessDriver {
       await phone.refreshStatus();
       return true;
     });
-    final overlay = _safe(pet.refresh);
     await phoneRead;
     final status = ref.read(phoneProvider).status;
-    final petStatus = await overlay;
     final settings = await info;
     // Keep the pages that show the same facts in step.
     ref.invalidate(batteryExemptProvider);
@@ -347,10 +340,10 @@ class SystemAccessDriver implements AccessDriver {
       notifications: await notify,
       battery: await battery,
       accessibility: status.ready ? status.a11y.enabled : null,
-      overlay: petStatus == null || !petStatus.native ? null : petStatus.permission.usable,
-      overlayBlocked: petStatus?.permission == PetOverlayPermission.blocked,
+      overlay: null,
+      overlayBlocked: false,
       restricted: status.device.restricted,
-      sdk: status.device.sdkInt ?? (petStatus?.sdk == 0 ? null : petStatus?.sdk),
+      sdk: status.device.sdkInt,
       manufacturer: status.device.manufacturer,
       sideloaded: status.device.sideloaded,
       metered: await metered,
@@ -389,10 +382,8 @@ class SystemAccessDriver implements AccessDriver {
         case AccessItem.accessibility:
           return ref.read(phoneProvider.notifier).openAccessibilitySettings();
         case AccessItem.overlay:
-          // On with it: the pet is what the permission is for. A vivo switch the
-          // system doesn't report opens the app's page instead.
-          await ref.read(petOverlayProvider.notifier).turnOn();
-          return true;
+          // 悬浮窗权限不再有用：宠物与浮窗都已移除。
+          return false;
       }
     });
     return opened ?? false;
@@ -610,14 +601,6 @@ class AccessSetupController extends Notifier<AccessSetup> {
     final phase = ref.read(localRuntimeProvider).status.phase;
     if (restart && !restarting && (phase == RuntimePhase.running || phase == RuntimePhase.starting)) {
       unawaited(EngineControl.restart(ref.container));
-    }
-    if (features.contains(AccessFeature.pet)) {
-      // The pet itself, or the floating window has nothing to show (a light
-      // phone starts without one). Also in the app when the window stays off.
-      await attempt(ref.read(petPrefsProvider.notifier).adoptDefault);
-      if (readings.overlay == true && !ref.read(petOverlayProvider).working) {
-        await attempt(ref.read(petOverlayProvider.notifier).turnOn);
-      }
     }
   }
 }

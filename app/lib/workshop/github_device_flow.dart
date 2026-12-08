@@ -14,7 +14,7 @@
 
 import 'dart:convert';
 
-import 'workshop_client.dart' show workshopResponseJson, workshopTransportError;
+import 'http_response.dart' show workshopResponseJson, workshopTransportError;
 import 'workshop_http.dart';
 import 'workshop_models.dart';
 

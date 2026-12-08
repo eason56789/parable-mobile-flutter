@@ -11884,6 +11884,9 @@ class L10nEn extends L10n {
   String get hubGroupHelp => 'Help and about';
 
   @override
+  String get hubGroupData => 'Data & stats';
+
+  @override
   String get hubPersonalization => 'Personalization';
 
   @override

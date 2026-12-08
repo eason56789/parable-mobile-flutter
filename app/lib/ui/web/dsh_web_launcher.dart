@@ -14,19 +14,12 @@ import '../../state/remote_web_state.dart';
 import '../../state/settings_state.dart';
 import '../../state/ui_mode_state.dart';
 import '../remote/remote_web/remote_web_page.dart';
-import 'local_web_screen.dart';
 import 'web_target.dart';
 import 'web_view_page.dart';
 
 /// Where the active host's DSH Web can be opened from.
 sealed class DshWebAccess {
   const DshWebAccess();
-}
-
-/// 本机: the on-device engine's `dsh web` ([LocalWebScreen] handles a
-/// stopped engine itself).
-final class LocalDshWeb extends DshWebAccess {
-  const LocalDshWeb();
 }
 
 /// An SSH host: the remote `dsh web` through the app's local forward.
@@ -55,12 +48,18 @@ final class NoDshWeb extends DshWebAccess {
   final String reason;
 }
 
+/// A host's DSH Web URL with its launch token in the query.
+Uri localWebUri(String baseUrl, String token) =>
+    Uri.parse(baseUrl).replace(path: '/', queryParameters: {'token': token});
+
 /// The active host's DSH Web, if it has one the app can reach.
 final dshWebAccessProvider = Provider.autoDispose<DshWebAccess>((ref) {
   final host = ref.watch(activeHostProvider);
   switch (host.kind) {
     case HostKind.local:
-      return const LocalDshWeb();
+      // Parable has no on-device engine, so the phone's own host has no DSH
+      // Web; every conversation lives on a host that does.
+      return NoDshWeb(appL10n.webHostUnavailable);
     case HostKind.relay:
       final os = ref.watch(operatingSystemProvider);
       if (os != 'android' && os != 'ios') return NoDshWeb(appL10n.webRelayUnavailable);
@@ -131,8 +130,6 @@ void openDshWeb(BuildContext context, WidgetRef ref, {DshWebTarget target = cons
   }
   final Widget page;
   switch (ref.read(dshWebAccessProvider)) {
-    case LocalDshWeb():
-      page = LocalWebScreen(target: target);
     case SshDshWeb(:final url, :final hostName):
       page = WebViewPage(
         url: url,

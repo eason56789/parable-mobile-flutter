@@ -1,6 +1,5 @@
-// 设置 › 语音: whose voice reads replies aloud (the same choices as her voice
-// in 伙伴小屋, DeepSeek's first), the cloud recognizer for 语音输入 when it
-// isn't DeepSeek's, and how a 语音通话 behaves.
+// 设置 › 语音: whose voice reads replies aloud (DeepSeek's first), the cloud
+// recognizer for 语音输入 when it isn't DeepSeek's, and how a 语音通话 behaves.
 
 import 'dart:async';
 import 'dart:convert';
@@ -8,10 +7,9 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../companion/companion_voice_source.dart';
 import '../secrets/secure_storage.dart';
-import '../state/android_features.dart';
 import 'speech_audio.dart';
+import 'voice_settings.dart';
 
 const speechVoiceKeys = VoiceSettingsKeys(
   on: 'speech_voice_enabled',
@@ -28,27 +26,12 @@ class SpeechVoiceSettingsController extends VoiceOutputSettingsController {
   VoiceSettingsKeys get keys => speechVoiceKeys;
 
   @override
-  CompanionVoiceSettings get defaults => const CompanionVoiceSettings(source: CompanionVoiceSource.deepseek);
+  VoiceSettings get defaults => const VoiceSettings(source: VoiceSource.deepseek);
 }
 
-final speechVoiceSettingsProvider = NotifierProvider<SpeechVoiceSettingsController, CompanionVoiceSettings?>(
+final speechVoiceSettingsProvider = NotifierProvider<SpeechVoiceSettingsController, VoiceSettings?>(
   SpeechVoiceSettingsController.new,
 );
-
-/// Her voice as it is used: her own settings, or 朗读's when she follows them
-/// (still only when she is switched on, and never cloned). On HarmonyOS the
-/// room's speaker plays only the phone's own voice: an external one would be
-/// fetched (and paid for) and then have no player.
-final companionEffectiveVoiceProvider = Provider<CompanionVoiceSettings?>((ref) {
-  final own = ref.watch(companionVoiceSettingsProvider);
-  if (own != null && ref.watch(operatingSystemProvider) == 'ohos') {
-    return own.copyWith(source: CompanionVoiceSource.system, follow: false, cloneOn: false);
-  }
-  if (own == null || !own.follow) return own;
-  final shared = ref.watch(speechVoiceSettingsProvider);
-  if (shared == null) return null;
-  return shared.copyWith(on: own.on, follow: true, cloneOn: false);
-});
 
 // ── Cloud recognizer ───────────────────────────────────────────────────────
 
@@ -125,9 +108,8 @@ final cloudAsrProvider = NotifierProvider<CloudAsrController, CloudAsrSettings>(
 
 // ── Calls ──────────────────────────────────────────────────────────────────
 
-/// What a call shows behind its light: deep water, the person's own picture,
-/// or her (伙伴小屋's character, speaking with the call's voice).
-enum CallBackdrop { sea, image, companion }
+/// What a call shows behind its light: deep water, or the person's own picture.
+enum CallBackdrop { sea, image }
 
 /// The light in the middle of a call: the glass orb (the default), or
 /// Libraries.dev's voice ring (a glassy ribbon in the theme's colours) or its single grey line.
@@ -146,7 +128,7 @@ class CallSettings {
     this.background = true,
   });
 
-  /// Speaking over her stops her (else what is said while she talks is ignored).
+  /// Speaking over the voice stops it (else what is said while it talks is ignored).
   final bool bargeIn;
 
   /// Each message of a call asks for a short, spoken answer without formatting.

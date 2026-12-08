@@ -17,7 +17,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/l10n.dart';
-import 'bots_state.dart';
 import 'hosts_state.dart';
 import 'read_list_cache.dart';
 import 'read_list_identity.dart';
@@ -492,7 +491,6 @@ Map<SessionDay, String> get sessionDayLabels => {
 class DrawerScope {
   const DrawerScope({
     required this.sessions,
-    required this.bots,
     required this.scoped,
     this.readOnly = false,
     this.status = ReadListStatus.current,
@@ -502,9 +500,6 @@ class DrawerScope {
   /// All conversations in scope before status filtering and version folding,
   /// newest activity first.
   final List<SessionSummary> sessions;
-
-  /// DS Bot's conversations in scope.
-  final List<SessionSummary> bots;
 
   /// A workspace is selected (folders without members in it are hidden).
   final bool scoped;
@@ -554,7 +549,6 @@ final drawerScopeProvider = Provider<DrawerScope?>((ref) {
     }
     return DrawerScope(
       sessions: cached.sessions,
-      bots: cached.bots,
       scoped: cached.scoped,
       readOnly: true,
       status: status,
@@ -569,16 +563,8 @@ final drawerScopeProvider = Provider<DrawerScope?>((ref) {
     for (final s in all)
       if (!archived.contains(s.sessionId) && (members == null || members.contains(s.sessionId))) s,
   ];
-  final botOwned = ref.watch(dsBotOwnedSessionsProvider);
   final result = DrawerScope(
-    sessions: [
-      for (final s in inScope)
-        if (!botOwned.contains(s.sessionId)) s,
-    ],
-    bots: [
-      for (final s in inScope)
-        if (botOwned.contains(s.sessionId)) s,
-    ],
+    sessions: inScope,
     scoped: workspace != null,
     readOnly: readOnly,
     status: readOnly ? status : ReadListStatus.current,
@@ -593,13 +579,13 @@ final drawerScopeProvider = Provider<DrawerScope?>((ref) {
   if (!result.readOnly && registry.ready && registryCurrent) {
     final version = workspace == null ? null : readWorkspaceVersion(workspace);
     if (workspace != null && version == null ||
-        result.sessions.length + result.bots.length > ReadListData.maxRows ||
+        result.sessions.length > ReadListData.maxRows ||
         (result.workspaceLabel?.length ?? 0) > 512) {
       cache.invalidate(key);
       return result;
     }
     var units = 0;
-    for (final row in result.sessions.followedBy(result.bots)) {
+    for (final row in result.sessions) {
       units += row.sessionId.length;
       if (row.sessionId.length > 256 || units > ReadListData.maxIdentityUnits) {
         cache.invalidate(key);
@@ -611,7 +597,6 @@ final drawerScopeProvider = Provider<DrawerScope?>((ref) {
       all,
       () => CachedSessions(
         sessions: result.sessions,
-        bots: result.bots,
         workspaceVersion: version,
         scoped: result.scoped,
         workspaceLabel: result.workspaceLabel,
@@ -623,7 +608,6 @@ final drawerScopeProvider = Provider<DrawerScope?>((ref) {
         version,
         result.workspaceLabel,
         [for (final row in result.sessions) row.sessionId],
-        [for (final row in result.bots) row.sessionId],
       ]).digest,
     );
   }

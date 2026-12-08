@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../runtime/local_footprint.dart';
+import '../../runtime/runtime_bridge.dart' show RuntimePhase;
 import '../../runtime/runtime_state.dart';
 import '../../state/account_state.dart';
 import '../../state/android_features.dart';
@@ -28,22 +29,18 @@ import '../common/ask_ai.dart';
 import '../common/overview_card.dart';
 import '../common/search_capsule.dart';
 import '../common/status_chip.dart';
-import '../engine/engine_screen.dart';
-import '../engine/engine_status.dart';
 import '../engine_settings/engine_settings_hub.dart';
 import '../engine_settings/web_search_page.dart';
 import 'media_settings_page.dart';
-import '../features/feature_catalog.dart' show communityPage;
 import '../features/feature_format.dart' show permissionName;
 import '../features/permission_page.dart';
-import '../onboarding/api_key_page.dart' show maskApiKey;
-import '../pets/pet_settings_page.dart';
+import '../common/api_key_text.dart' show maskApiKey;
 import '../phone/phone_control_screen.dart';
 import '../phone/system_actions_page.dart';
 import '../plugins/plugins_screen.dart';
+import '../providers/providers_page.dart';
 import '../plugins/seats/plugin_settings_tiles.dart';
 import '../plugins/seats/seat_probe.dart';
-import '../providers/providers_page.dart';
 import '../remote/host_status.dart';
 import '../remote/parable_pairing_page.dart';
 import '../remote/remote_screen.dart';
@@ -66,6 +63,7 @@ import 'privacy_page.dart';
 import 'search/settings_search_page.dart';
 import 'settings_widgets.dart';
 import 'system_access_page.dart';
+import 'usage_stats_page.dart';
 import 'voice_settings_page.dart';
 
 /// One hue per group on the hub: rows of a group share it.
@@ -93,8 +91,6 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final settings = ref.watch(settingsProvider);
-    final runtime = ref.watch(localRuntimeProvider);
-    final engine = EngineStatusView.of(runtime);
     final colors = DshColors.of(context);
     final notifier = ref.read(settingsProvider.notifier);
     final android = ref.watch(androidSystemFeaturesProvider);
@@ -145,13 +141,84 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
         const SettingsOverview(),
+        // 分组照搬电脑端 Parable 的设置页（web/index.html 的 TGRP）：
+        // 基础设置 / 个性化 / Agent 能力 / 数据与统计 / 关于。
+        // 同一组在电脑上是左侧导航的几个标签，在手机上就是一节。
+        SettingsSection(
+          title: l10n.hubGroupGeneral,
+          children: [
+            const LanguageSettingsTile(tint: SettingsHues.general),
+            const NotificationSettingsTile(tint: SettingsHues.general),
+            SettingsTile(
+              icon: AppIcons.keepAlive,
+              tint: SettingsHues.general,
+              spot: SettingsIndex.entry(SettingsPageId.background),
+              value: text(
+                exempt == null ? null : (exempt ? l10n.hubValueAllowed : l10n.hubValueNeedsSetup),
+                color: exempt == false ? colors.warning : null,
+              ),
+              onTap: () => _push(context, const BackgroundGuidePage()),
+            ),
+            SettingsTile(
+              icon: AppIcons.systemAccess,
+              tint: SettingsHues.general,
+              spot: SettingsIndex.entry(SettingsPageId.systemAccess),
+              onTap: () => _push(context, const SystemAccessPage()),
+            ),
+            // 主机 is Parable's own notion, not a Parable-web setting: the
+            // computer this phone talks to belongs with 基础.
+            SettingsTile(
+              icon: AppIcons.remoteHosts,
+              tint: SettingsHues.hosts,
+              spot: SettingsIndex.entry(SettingsPageId.remote),
+              value: ssh == 0 ? null : Text(l10n.hubValueHosts(ssh)),
+              onTap: () => _push(context, const RemoteScreen()),
+            ),
+            SettingsTile(
+              icon: AppIcons.qrCode,
+              tint: SettingsHues.hosts,
+              title: '扫描配对码',
+              subtitle: '扫描电脑终端里 Parable 打印的二维码',
+              onTap: () => _push(context, const ParablePairingPage()),
+            ),
+            SettingsTile(
+              icon: AppIcons.configure,
+              tint: SettingsHues.hosts,
+              spot: SettingsIndex.entry(SettingsPageId.engineParams),
+              value: Text(hostName),
+              onTap: () => _push(context, const EngineSettingsHubPage()),
+            ),
+          ],
+        ),
+        SettingsSection(
+          title: l10n.hubSettingsAppearance,
+          children: [
+            const AppearanceEntryTile(tint: SettingsHues.appearance),
+            SettingsSegmentTile<double>(
+              icon: AppIcons.textSize,
+              tint: SettingsHues.appearance,
+              spot: Spots.chatTextSize,
+              segments: [for (final (scale, label) in chatTextScales) PillSegment(scale, label)],
+              selected: settings.chatTextScale,
+              onChanged: (scale) => unawaited(notifier.setChatTextScale(scale)),
+            ),
+            SettingsSwitchTile(
+              icon: AppIcons.foldTurns,
+              tint: SettingsHues.appearance,
+              spot: Spots.foldTurns,
+              value: settings.foldCompletedTurns,
+              onChanged: (v) => unawaited(notifier.setFoldCompletedTurns(v)),
+            ),
+            const PerformanceSettingsTile(tint: SettingsHues.appearance),
+          ],
+        ),
         SettingsSection(
           title: l10n.hubGroupAi,
           children: [
             SettingsTile(
               icon: AppIcons.providers,
               tint: SettingsHues.ai,
-              spot: SettingsIndex.entry(SettingsPageId.models),
+              title: l10n.hubSettingsProviders,
               onTap: () => _push(context, const ProvidersPage()),
             ),
             SettingsTile(
@@ -222,56 +289,13 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
         SettingsSection(
-          title: l10n.hubSettingsAppearance,
-          children: [
-            const AppearanceEntryTile(tint: SettingsHues.appearance),
-            SettingsSegmentTile<double>(
-              icon: AppIcons.textSize,
-              tint: SettingsHues.appearance,
-              spot: Spots.chatTextSize,
-              segments: [for (final (scale, label) in chatTextScales) PillSegment(scale, label)],
-              selected: settings.chatTextScale,
-              onChanged: (scale) => unawaited(notifier.setChatTextScale(scale)),
-            ),
-            SettingsSwitchTile(
-              icon: AppIcons.foldTurns,
-              tint: SettingsHues.appearance,
-              spot: Spots.foldTurns,
-              value: settings.foldCompletedTurns,
-              onChanged: (v) => unawaited(notifier.setFoldCompletedTurns(v)),
-            ),
-            const PetEntryTile(tint: SettingsHues.appearance),
-          ],
-        ),
-        SettingsSection(
-          title: l10n.hubGroupGeneral,
+          title: l10n.hubGroupData,
           children: [
             SettingsTile(
-              icon: AppIcons.swap,
+              icon: AppIcons.chart,
               tint: SettingsHues.general,
-              spot: SettingsIndex.entry(SettingsPageId.interface),
-              value: Text(uiMode.label),
-              onTap: () => _push(context, const InterfacePage()),
-            ),
-            const LanguageSettingsTile(tint: SettingsHues.general),
-            const NotificationSettingsTile(tint: SettingsHues.general),
-            const VoiceSettingsTile(tint: SettingsHues.general),
-            const PerformanceSettingsTile(tint: SettingsHues.general),
-            SettingsTile(
-              icon: AppIcons.keepAlive,
-              tint: SettingsHues.general,
-              spot: SettingsIndex.entry(SettingsPageId.background),
-              value: text(
-                exempt == null ? null : (exempt ? l10n.hubValueAllowed : l10n.hubValueNeedsSetup),
-                color: exempt == false ? colors.warning : null,
-              ),
-              onTap: () => _push(context, const BackgroundGuidePage()),
-            ),
-            SettingsTile(
-              icon: AppIcons.systemAccess,
-              tint: SettingsHues.general,
-              spot: SettingsIndex.entry(SettingsPageId.systemAccess),
-              onTap: () => _push(context, const SystemAccessPage()),
+              title: '使用统计',
+              onTap: () => _push(context, const UsageStatsPage()),
             ),
             SettingsTile(
               icon: AppIcons.privacy,
@@ -279,40 +303,13 @@ class SettingsScreen extends ConsumerWidget {
               spot: SettingsIndex.entry(SettingsPageId.privacy),
               onTap: () => _push(context, const PrivacyPage()),
             ),
-          ],
-        ),
-        SettingsSection(
-          title: l10n.hubGroupHosts,
-          children: [
+            const VoiceSettingsTile(tint: SettingsHues.general),
             SettingsTile(
-              icon: AppIcons.engine,
-              tint: SettingsHues.hosts,
-              spot: SettingsIndex.entry(SettingsPageId.engine),
-              value: StatusChip(tone: engine.tone, label: engine.label),
-              onTap: () => _push(context, const EngineScreen()),
-            ),
-            SettingsTile(
-              icon: AppIcons.remoteHosts,
-              tint: SettingsHues.hosts,
-              spot: SettingsIndex.entry(SettingsPageId.remote),
-              value: ssh == 0 ? null : Text(l10n.hubValueHosts(ssh)),
-              onTap: () => _push(context, const RemoteScreen()),
-            ),
-            // Parable 配对：电脑启动时 --qr 在终端打印二维码，扫它即可把
-            // 地址与令牌一次性填进手机，省去手输。
-            SettingsTile(
-              icon: AppIcons.qrCode,
-              tint: SettingsHues.hosts,
-              title: '扫描配对码',
-              subtitle: '扫描电脑终端里 Parable 打印的二维码',
-              onTap: () => _push(context, const ParablePairingPage()),
-            ),
-            SettingsTile(
-              icon: AppIcons.configure,
-              tint: SettingsHues.hosts,
-              spot: SettingsIndex.entry(SettingsPageId.engineParams),
-              value: Text(hostName),
-              onTap: () => _push(context, const EngineSettingsHubPage()),
+              icon: AppIcons.swap,
+              tint: SettingsHues.general,
+              spot: SettingsIndex.entry(SettingsPageId.interface),
+              value: Text(uiMode.label),
+              onTap: () => _push(context, const InterfacePage()),
             ),
           ],
         ),
@@ -328,12 +325,6 @@ class SettingsScreen extends ConsumerWidget {
                 value: Text(l10n.askAiTooltip),
                 onTap: () => unawaited(askAi(context, AskAiTopic.overview)),
               ),
-            SettingsTile(
-              icon: AppIcons.community,
-              tint: SettingsHues.help,
-              spot: Spots.community,
-              onTap: () => _push(context, communityPage()),
-            ),
             SettingsTile(
               icon: AppIcons.diagnostics,
               tint: SettingsHues.help,
@@ -386,12 +377,21 @@ class SettingsScreen extends ConsumerWidget {
 }
 
 /// The hub's overview card: who is paying (DeepSeek account or API Key) and
-/// the balance, with the engine's state underneath. The card opens 账号, the
-/// engine line opens 引擎. With no runtime on this phone and a remote host in
-/// use there is nothing here to sign in to: the card shows that host and
-/// opens 远程主机.
+/// the balance, with the phone's own engine state underneath. The card opens
+/// 账号, the engine line opens 引擎设置. With no runtime on this phone and a
+/// Parable computer in use there is nothing here to sign in to: the card shows
+/// that host and opens 远程主机.
 class SettingsOverview extends ConsumerStatefulWidget {
   const SettingsOverview({super.key});
+
+  /// The engine line under the card: its tone and label.
+  static (StatusTone, String) engineLine(RuntimePhase phase) => switch (phase) {
+    RuntimePhase.running => (StatusTone.ok, '运行中'),
+    RuntimePhase.installing || RuntimePhase.starting || RuntimePhase.stopping => (StatusTone.busy, '启动中'),
+    RuntimePhase.notInstalled => (StatusTone.idle, '未安装'),
+    RuntimePhase.installed => (StatusTone.idle, '已安装'),
+    RuntimePhase.error => (StatusTone.error, '出错'),
+  };
 
   @override
   ConsumerState<SettingsOverview> createState() => _SettingsOverviewState();
@@ -417,10 +417,17 @@ class _SettingsOverviewState extends ConsumerState<SettingsOverview> {
     final balance = ref.watch(balanceProvider);
     final wallets = ref.watch(accountWalletBalanceProvider);
     final runtime = ref.watch(localRuntimeProvider);
-    final engine = EngineStatusView.of(runtime);
+    // 页脚：当前主机 + 连接状态（原来这里写的是本机引擎）。
+    final activeHost = ref.watch(activeHostProvider);
+    final activeLink = HostStatusView.ofLink(
+      ref.watch(hostLinkStatusProvider(activeHost)).value ?? HostLinkStatus.idle,
+    );
+    final footerName =
+        ref.watch(hostNameProvider(activeHost)) ?? hostLabel(activeHost.kind, null);
+    final footerLine = (activeLink.tone, '$footerName · ${activeLink.label}');
     final colors = DshColors.of(context);
     final active = ref.watch(activeHostProvider);
-    final remoteOnly = runtime.status.runtimeMissing && !active.isLocal;
+    final remoteOnly = runtime.status.runtimeMissing && active.kind == HostKind.parable;
 
     // The account's wallets when signed in; otherwise the key's balance.
     final money = account.signedIn && wallets != null ? balanceFromAccount(wallets) : balance.balance;
@@ -474,7 +481,6 @@ class _SettingsOverviewState extends ConsumerState<SettingsOverview> {
         title = l10n.hubSettingsSignInAccount;
         subtitle = l10n.hubSettingsOrApiKey;
     }
-    final dsh = runtime.status.dshVersion;
     // The card is 账号's way in (its title is whoever is signed in).
     return SpotAnchor(
       spot: SettingsIndex.entry(SettingsPageId.account),
@@ -493,11 +499,13 @@ class _SettingsOverviewState extends ConsumerState<SettingsOverview> {
             ? l10n.hubSettingsHostSemantics(title, hostLink)
             : l10n.hubSettingsAccountSemantics(title, subtitle),
         onTap: () => _push(hostLink != null ? const RemoteScreen() : const AccountPage()),
+        // This build runs no engine of its own: the footer says which
+        // computer it is talking to and whether that link is up.
         footer: OverviewFooter(
-          tone: engine.tone,
-          text: [l10n.hubSettingsEngine, engine.label, if (dsh != null) 'DSH $dsh'].join(' · '),
+          tone: footerLine.$1,
+          text: footerLine.$2,
         ),
-        onFooterTap: () => _push(const EngineScreen()),
+        onFooterTap: () => _push(const EngineSettingsHubPage()),
       ),
     );
   }

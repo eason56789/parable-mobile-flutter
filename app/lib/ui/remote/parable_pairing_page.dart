@@ -26,9 +26,7 @@ class ParablePairingPage extends ConsumerStatefulWidget {
 
 class _ParablePairingPageState extends ConsumerState<ParablePairingPage> {
   Future<void> _scan() async {
-    final uri = await Navigator.of(context).push<Uri>(
-      MaterialPageRoute(builder: (_) => const ParableScannerPage()),
-    );
+    final uri = await Navigator.of(context).push<Uri>(MaterialPageRoute(builder: (_) => const ParableScannerPage()));
     if (uri == null || !mounted) return;
     final link = ParablePairingLink.parse(uri);
     if (link == null) return;
@@ -39,7 +37,7 @@ class _ParablePairingPageState extends ConsumerState<ParablePairingPage> {
       id: existing?.id ?? hosts.newId(),
       name: link.name ?? existing?.name ?? link.host,
       host: link.host,
-      port: link.port ?? 7788,
+      port: link.port,
       workspace: existing?.workspace,
     );
     await hosts.save(config, token: link.token);
@@ -61,11 +59,7 @@ class _ParablePairingPageState extends ConsumerState<ParablePairingPage> {
             children: [
               const Icon(Icons.qr_code_scanner, size: 72),
               const SizedBox(height: 20),
-              const Text(
-                '扫描电脑终端里 Parable 打印的二维码',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 17),
-              ),
+              const Text('扫描电脑终端里 Parable 打印的二维码', textAlign: TextAlign.center, style: TextStyle(fontSize: 17)),
               const SizedBox(height: 10),
               const Text(
                 '在电脑上运行 parable --qr，终端会出现一张二维码。'
@@ -74,10 +68,7 @@ class _ParablePairingPageState extends ConsumerState<ParablePairingPage> {
                 style: TextStyle(fontSize: 13),
               ),
               const SizedBox(height: 28),
-              FilledButton(
-                onPressed: _scan,
-                child: const Text('打开相机'),
-              ),
+              FilledButton(onPressed: _scan, child: const Text('打开相机')),
             ],
           ),
         ),

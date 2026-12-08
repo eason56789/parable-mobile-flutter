@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import '../../../l10n/l10n.dart';
 import '../../../state/subscriptions_state.dart' show subscriptionLabel;
 import '../../common/expand_reveal.dart';
-import '../../onboarding/api_key_page.dart';
 import '../../providers/providers_page.dart';
 import '../../providers/subscription_sheet.dart';
 import '../../theme/app_icons.dart';
@@ -107,11 +106,10 @@ class _NoticeRowState extends State<NoticeRow> {
     if (lapsed != null) {
       action = (label: l10n.chatSignInAgain, onPressed: () => showSubscriptionLogin(context, lapsed));
     } else if (isError && item.failure?.code == 'MISSING_CREDENTIAL') {
-      final pi = item.failure!.message.startsWith('llm-pi-ai');
       action = (
         label: l10n.chatGoToSettings,
         onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => pi ? const ProvidersPage() : const ApiKeyPage(onboarding: false)),
+          MaterialPageRoute<void>(builder: (_) => const ProvidersPage()),
         ),
       );
     } else {

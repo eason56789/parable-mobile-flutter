@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 
 import '../../l10n/l10n.dart';
 import '../theme/theme.dart';
-import 'setup_progress.dart';
 
 /// Where a first-run page sits in the flow; [OnboardingScaffold] draws it as a
 /// thin step bar in the top row. Provided by `OnboardingFlow`; absent when a
@@ -73,7 +72,6 @@ class OnboardingScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final progress = OnboardingProgress.maybeOf(context);
-    final capsule = showRuntime && (progress?.runtime ?? false) && MediaQuery.viewInsetsOf(context).bottom == 0;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: dshSystemOverlay(theme.brightness),
       child: AppBackdrop(
@@ -123,12 +121,6 @@ class OnboardingScaffold extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (capsule)
-                      Padding(
-                        key: const ValueKey('setup-capsule-slot'),
-                        padding: const EdgeInsets.only(bottom: capsuleBottom),
-                        child: Center(child: SetupProgressCapsule(onRemote: progress!.onRemote)),
-                      ),
                   ],
                 ),
               ),

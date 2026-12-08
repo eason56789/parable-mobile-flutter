@@ -1,78 +1,69 @@
-// The pet's picture for the iOS live activity. The widget extension can read
-// neither the app's assets nor its files (a brought pet lives in the app's
-// documents), so the app draws the still and hands it over; the native side
-// keeps it where the extension can read it (CompanionWidget/LiveActivityShared.swift).
+// The picture for the iOS live activity. The widget extension can read neither
+// the app's assets nor its files, so the app draws it and hands it over; the
+// native side keeps it where the extension can read it
+// (CompanionWidget/LiveActivityShared.swift).
+//
+// It used to be the pet's still; the pet is gone, so a single plain mark (the
+// Parable glyph on a transparent canvas) stands for every state. The picture is
+// decoration: when it can't be drawn the card goes out without it.
 
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
-
-import '../pets/pet_pack.dart';
-import '../pets/pet_sheets.dart';
-import '../pets/pet_state.dart';
 
 /// The longest side, in pixels: the lock screen's 60 pt at 3×, give or take.
 const liveArtSide = 180;
 
 @immutable
 class LiveArt {
-  const LiveArt({required this.key, required this.png, required this.pixelArt});
+  const LiveArt({required this.key, required this.png, this.pixelArt = false});
 
-  /// Names this exact picture: another pet, state or re-import is another key.
+  /// Names this exact picture; the colours are part of it, so another theme is
+  /// another key.
   final String key;
   final Uint8List png;
   final bool pixelArt;
 }
 
-/// [mood]'s first frame of [pack], the way Android's live activity shows it:
-/// the body and whatever the animation holds (a keyboard, a sign), on a
-/// transparent canvas. Pixel art scales by whole pixels. Null when it can't be drawn.
-Future<LiveArt?> liveArtOf(PetPack pack, PetStateName mood, AssetBundle bundle) async {
-  final anim = pack.animFor(mood);
-  if (anim.frames.isEmpty) return null;
-  ui.Image? sheet;
+/// The plain mark for every live activity: a soft disc in [tint] with a solid
+/// core, on a transparent canvas. [tint] comes from the theme; it only affects
+/// the key, so a theme change redraws.
+Future<LiveArt?> liveArtOf({int tint = 0xFF6F8FB3}) async {
   try {
-    sheet = await PetSheets.instance.load(pack, anim, bundle);
-    final window = anim.box.expandToInclude(pack.contentBox);
-    var k = liveArtSide / math.max(window.width, window.height);
-    if (pack.pixelArt && k >= 1) k = k.floorToDouble();
-    final width = math.max(1, (window.width * k).round());
-    final height = math.max(1, (window.height * k).round());
+    final side = liveArtSide.toDouble();
+    final center = side / 2;
     final recorder = ui.PictureRecorder();
-    ui.Canvas(recorder).drawImageRect(
-      sheet,
-      anim.sourceRect(anim.frames.first.i),
-      Rect.fromLTWH(
-        (anim.box.left - window.left) * k,
-        (anim.box.top - window.top) * k,
-        anim.box.width * k,
-        anim.box.height * k,
-      ),
-      ui.Paint()..filterQuality = pack.pixelArt ? ui.FilterQuality.none : ui.FilterQuality.medium,
+    final canvas = ui.Canvas(recorder);
+    final color = ui.Color(tint);
+    canvas.drawCircle(
+      ui.Offset(center, center),
+      side * 0.44,
+      ui.Paint()..color = color.withValues(alpha: 0.22),
+    );
+    canvas.drawCircle(
+      ui.Offset(center, center),
+      side * 0.26,
+      ui.Paint()..color = color,
     );
     final picture = recorder.endRecording();
-    final image = await picture.toImage(width, height);
+    final image = await picture.toImage(liveArtSide, liveArtSide);
     picture.dispose();
     try {
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       if (data == null) return null;
       final png = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-      return LiveArt(key: '${pack.id}/${anim.name}/${_digest(png)}', png: png, pixelArt: pack.pixelArt);
+      final hex = tint.toRadixString(16).padLeft(8, '0');
+      return LiveArt(key: 'parable/$hex/${_digest(png)}', png: png);
     } finally {
       image.dispose();
     }
   } on Object catch (error) {
-    // The picture is decoration: the card goes out without it.
-    debugPrint('live activity: no still for ${pack.id}/${mood.name} ($error)');
+    debugPrint('live activity: no still ($error)');
     return null;
-  } finally {
-    sheet?.dispose();
   }
 }
 
-/// FNV-1a, 32 bits: tells a re-imported pet's new picture from the old one.
+/// FNV-1a, 32 bits: tells one drawn picture from another.
 String _digest(Uint8List bytes) {
   var hash = 0x811c9dc5;
   for (final byte in bytes) {

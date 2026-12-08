@@ -21,7 +21,6 @@ import '../common/expand_reveal.dart';
 import '../common/list_page_row.dart';
 import '../features/feature_format.dart' show featureErrorText;
 import '../plugins/seats/cordis_island_seat.dart';
-import '../safe_mode/recovery_actions.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import '../web/dsh_web_launcher.dart';
@@ -207,17 +206,27 @@ class _CordisPluginSheetState extends ConsumerState<CordisPluginSheet> {
                   const SizedBox(height: 20),
                   // The plugin's interactive region, when it can show here.
                   CordisIslandSeat(plugin: plugin),
-                  RecoveryActions(
-                    primaryLabel: l10n.commonOpenInWeb,
-                    onPrimary: idle ? _open : null,
-                    secondary: [
-                      (
-                        label: _busy == _Busy.stop ? l10n.catalogCordisStopping : l10n.commonStop,
-                        onPressed: idle && plugin.running ? () => unawaited(_stop()) : null,
+                  FilledButton(
+                    onPressed: idle ? _open : null,
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                    child: Text(l10n.commonOpenInWeb),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: idle && plugin.running ? () => unawaited(_stop()) : null,
+                          child: Text(_busy == _Busy.stop ? l10n.catalogCordisStopping : l10n.commonStop),
+                        ),
                       ),
-                      (
-                        label: _busy == _Busy.remove ? l10n.catalogCordisRemoving : l10n.catalogCordisRemove,
-                        onPressed: idle ? () => unawaited(_remove()) : null,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(foregroundColor: colors.danger),
+                          onPressed: idle ? () => unawaited(_remove()) : null,
+                          child: Text(_busy == _Busy.remove ? l10n.catalogCordisRemoving : l10n.catalogCordisRemove),
+                        ),
                       ),
                     ],
                   ),

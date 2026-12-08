@@ -108,7 +108,12 @@ class ParableCarrier extends DshCarrier {
         final created = await http.postJson('/api/session/new', {
           if (body['cwd'] != null) 'workspace': body['cwd'],
         });
-        return {'sessionId': created['id'] ?? ''};
+        // 服务端返回 {"session": {id, title, ...}}。读 created['id'] 会拿到
+        // 空串，app 就会拿一个空 sessionId 去开 follow 流：SSE 上用户消息
+        // 落库的事件被过滤掉，"发送中"气泡永远不消。
+        final session = created['session'];
+        final id = session is Map ? _str(session['id']) : _str(created['id']);
+        return {'sessionId': id, 'agentPreset': _str(session is Map ? session['agentPreset'] : null)};
       case 'session/rename':
         final id = _str(body['sessionId']);
         final title = _str(body['title']);
@@ -138,15 +143,20 @@ class ParableCarrier extends DshCarrier {
           'steer' => 'steer',
           _ => '',
         };
+        // The shell's request id has to reach the store as `rpcId`: the
+        // optimistic bubble is only dropped when a stored user message with
+        // the same id comes back through session/follow. Forgetting it here
+        // leaves the phone showing the message twice.
+        final requestId = _str(body['requestId']);
         final sent = await http.postJson('/api/chat', {
           'session_id': id,
           'text': text,
           if (delivery.isNotEmpty) 'delivery': delivery,
+          if (requestId.isNotEmpty) 'rpc_id': requestId,
         });
         // Parable names the turn it started; remember it against the shell's
         // request id so the follow stream can tag its frames with the same
-        // `turn`, and so the optimistic bubble can be settled by the replay.
-        final requestId = _str(body['requestId']);
+        // `turn`.
         if (requestId.isNotEmpty) {
           _turnsByRequest[requestId] = _str(sent['turnId']);
           _sessionsByRequest[requestId] = _str(sent['sessionId']).isEmpty ? id : _str(sent['sessionId']);
@@ -249,6 +259,10 @@ class ParableCarrier extends DshCarrier {
       case 'llm/listProviders':
         final providers = await http.getJson('/api/providers');
         return providers;
+      // 使用统计（设置 → 数据与统计）：Parable 的用量日志按 all / 7d / 30d
+      // 聚合，手机端原样展示，字段见 usage::build_snapshot。
+      case 'usage/get':
+        return await http.getJson('/api/usage', query: {'range': _str(body['range']).isEmpty ? 'all' : _str(body['range'])});
       case 'llm/listConfigurableProviders':
         return {'providers': const []};
       case 'agentPresets/list':
@@ -567,7 +581,7 @@ class _FollowStream {
 
   final ParableHttp http;
   final String streamId;
-  final String sessionId;
+  String sessionId;
   final void Function(String?, Map<String, Object?>) emit;
 
   /// The `turn` tag DSH frames carry.
@@ -715,11 +729,27 @@ class _FollowStream {
       _emitLog('assistant/message', data);
       return;
     }
-    _emitLog('user/message', data);
+    // `user/message` frames are parsed with `Message.fromJson(data)`: the
+    // message must be spread at the top level, not nested under `message`.
+    // Nesting it loses `source.rpcId`, which is how the shell drops the
+    // optimistic 「发送中」 bubble — hence a duplicate that never settles.
+    _emitLog('user/message', {
+      ...dshMessageJson(message),
+      'turn': 1,
+      'step': 1,
+    });
   }
 
   /// Routes one Parable SSE event into the DSH frame vocabulary.
   void accept(ParableEvent event) {
+    // A fresh chat opens its follow stream before the host has minted the
+    // session id, so `sessionId` is still ''. The server's `session.start`
+    // carries the real id: adopt it, otherwise every later event for that
+    // session is dropped by the filter below and the optimistic bubble never
+    // sees the stored user message that settles it.
+    if (sessionId.isEmpty && event.type == 'session.start' && event.sessionId is String) {
+      sessionId = event.sessionId!;
+    }
     if (event.sessionId != null && event.sessionId != sessionId) return;
     switch (event.type) {
       case 'turn.start':

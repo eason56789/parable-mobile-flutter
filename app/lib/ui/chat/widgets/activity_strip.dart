@@ -14,7 +14,6 @@ import '../../../state/android_features.dart';
 import '../../../state/chat_state.dart';
 import '../../../state/run_pulse.dart';
 import '../../common/fluid_bits.dart';
-import '../../pets/pet_perch.dart';
 import '../../theme/theme.dart';
 import '../activity_copy.dart';
 import '../run_info.dart';
@@ -116,29 +115,18 @@ class _ActivityStripSlotState extends ConsumerState<ActivityStripSlot> with Sing
         _drive(shown != null);
         final strip = _last;
         if (strip == null) return const SizedBox(width: double.infinity);
-        // The chat page's pet stands on the strip: one mascot a screen, so
-        // the whale tail steps aside while it does.
-        final perches = PetPerchScope.maybeOf(context);
         return AnimatedBuilder(
           animation: _height,
           builder: (context, child) => Align(alignment: Alignment.topCenter, heightFactor: _height.value, child: child),
           child: Padding(
             padding: const EdgeInsets.only(bottom: 6),
-            child: PetPerch(
-              kind: PerchKind.strip,
-              active: shown != null,
-              child: ValueListenableBuilder<PerchKind?>(
-                valueListenable: perches?.occupied ?? _noPet,
-                builder: (context, occupied, _) => ActivityStrip(
-                  activity: strip,
-                  speedLevel: _lastLevel,
-                  tokensPerSecond: () => pulse.tokensPerSecond,
-                  onTap: shown == null ? null : widget.onTap,
-                  todoProgress: widget.todoProgress,
-                  whale: occupied != PerchKind.strip,
-                  operatingSystem: operatingSystem,
-                ),
-              ),
+            child: ActivityStrip(
+              activity: strip,
+              speedLevel: _lastLevel,
+              tokensPerSecond: () => pulse.tokensPerSecond,
+              onTap: shown == null ? null : widget.onTap,
+              todoProgress: widget.todoProgress,
+              operatingSystem: operatingSystem,
             ),
           ),
         );
@@ -146,9 +134,6 @@ class _ActivityStripSlotState extends ConsumerState<ActivityStripSlot> with Sing
     );
   }
 }
-
-/// Outside a pet stage nothing ever stands on the strip.
-final _noPet = ValueNotifier<PerchKind?>(null);
 
 class ActivityStrip extends StatefulWidget {
   const ActivityStrip({
@@ -159,7 +144,6 @@ class ActivityStrip extends StatefulWidget {
     this.onTap,
     this.whaleColor,
     this.todoProgress = true,
-    this.whale = true,
     this.operatingSystem,
   });
 
@@ -177,9 +161,6 @@ class ActivityStrip extends StatefulWidget {
 
   /// 右端的待办进度;聊天页上方有待办条时关掉,免得说两遍。
   final bool todoProgress;
-
-  /// 左端的鲸尾。宠物站在胶囊上时收起(位置一起收掉,左右内边距相等)。
-  final bool whale;
 
   /// 当前运行平台(`operatingSystemProvider`),用于混入对应平台的专属技巧。
   final String? operatingSystem;
@@ -233,59 +214,48 @@ class _ActivityStripState extends State<ActivityStrip> {
         onLongPress: _showStats,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 36),
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(end: widget.whale ? 1 : 0),
-            duration: AppMotion.of(context, AppMotion.standard),
-            curve: AppMotion.std,
-            builder: (context, t, _) => Padding(
-              // 9 + whale: the tail's own air makes up the difference; without
-              // it both ends are 14.
-              padding: EdgeInsets.fromLTRB(14 - 5 * t, 6, 14, 6),
-              child: Row(
-                children: [
-                  if (t > 0)
-                    ClipRect(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        widthFactor: t,
-                        child: Opacity(
-                          opacity: t,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // 自己一层:鲸尾每帧在动,不连累玻璃里的其余内容重绘。
-                              RepaintBoundary(
-                                child: WhaleTail(level: widget.speedLevel, color: whale, height: 20),
-                              ),
-                              const SizedBox(width: 6),
-                            ],
-                          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(9, 6, 14, 6),
+            child: Row(
+              children: [
+                ClipRect(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: 1,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // 自己一层:鲸尾每帧在动,不连累玻璃里的其余内容重绘。
+                        RepaintBoundary(
+                          child: WhaleTail(level: widget.speedLevel, color: whale, height: 20),
                         ),
-                      ),
-                    ),
-                  Expanded(
-                    child: LiveElapsed(
-                      since: a.turnStart ?? a.since,
-                      skew: a.skew,
-                      builder: (context, elapsed) => _Line(
-                        activity: a,
-                        elapsed: elapsed,
-                        stats: _statsTimer == null ? null : _stats(a, widget.tokensPerSecond?.call() ?? 0),
-                        operatingSystem: widget.operatingSystem,
-                      ),
+                        const SizedBox(width: 6),
+                      ],
                     ),
                   ),
-                  if (widget.todoProgress && a.todoTotal > 0) ...[
-                    Container(
-                      width: 0.5,
-                      height: 14,
-                      margin: const EdgeInsets.symmetric(horizontal: 10),
-                      color: theme.colorScheme.outlineVariant,
+                ),
+                Expanded(
+                  child: LiveElapsed(
+                    since: a.turnStart ?? a.since,
+                    skew: a.skew,
+                    builder: (context, elapsed) => _Line(
+                      activity: a,
+                      elapsed: elapsed,
+                      stats: _statsTimer == null ? null : _stats(a, widget.tokensPerSecond?.call() ?? 0),
+                      operatingSystem: widget.operatingSystem,
                     ),
-                    TodoProgress(done: a.todoDone, total: a.todoTotal),
-                  ],
+                  ),
+                ),
+                if (widget.todoProgress && a.todoTotal > 0) ...[
+                  Container(
+                    width: 0.5,
+                    height: 14,
+                    margin: const EdgeInsets.symmetric(horizontal: 10),
+                    color: theme.colorScheme.outlineVariant,
+                  ),
+                  TodoProgress(done: a.todoDone, total: a.todoTotal),
                 ],
-              ),
+              ],
             ),
           ),
         ),

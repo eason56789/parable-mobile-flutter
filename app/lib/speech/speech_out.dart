@@ -5,7 +5,7 @@
 //
 // DeepSeek's voice streams PCM into one native stream (speech_audio.dart), so
 // pieces join without gaps. Any other voice goes sentence by sentence through
-// the same speaker as her voice in 伙伴小屋 (companion_voice.dart).
+// a VoiceSpeaker (voice_speaker.dart).
 
 import 'dart:async';
 import 'dart:collection';
@@ -14,11 +14,11 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import '../diagnostics/diagnostics_channel.dart';
-import '../companion/companion_voice.dart';
-import '../companion/companion_voice_source.dart';
 import 'deepseek_speech.dart';
 import 'speech_audio.dart';
 import 'speech_compat.dart';
+import 'voice_settings.dart';
+import 'voice_speaker.dart';
 
 part 'ohos_speech_out.dart';
 part 'ohos_speech_preview.dart';
@@ -511,14 +511,14 @@ class SpeakerOut implements SpeechOut {
     _sub = _speaker.events.listen(_heard);
   }
 
-  final CompanionSpeaker _speaker;
+  final VoiceSpeaker _speaker;
 
   /// Told when a line starts and when the last one ends (a call listens
   /// more strictly while the voice plays).
   final void Function(bool playing)? onPlaying;
   final _chunker = SpeechChunker(first: 8, target: 60, max: 200);
   final _events = StreamController<SpeechOutEvent>.broadcast();
-  late final StreamSubscription<CompanionVoiceEvent> _sub;
+  late final StreamSubscription<VoiceEvent> _sub;
   final _open = <String>{};
   final _lineText = <String, String>{};
   final _saidLines = <String>[];
@@ -574,10 +574,10 @@ class SpeakerOut implements SpeechOut {
     }
   }
 
-  void _heard(CompanionVoiceEvent event) {
+  void _heard(VoiceEvent event) {
     if (!_open.contains(event.id)) return;
     switch (event.type) {
-      case CompanionVoiceEventType.start:
+      case VoiceEventType.start:
         if (!_started) {
           unawaited(const DiagnosticsChannel().recordVoiceStage('playback_started'));
           _started = true;
@@ -585,9 +585,9 @@ class SpeakerOut implements SpeechOut {
         }
         onPlaying?.call(true);
         _animate(event.loudness);
-      case CompanionVoiceEventType.done || CompanionVoiceEventType.stopped || CompanionVoiceEventType.error:
-        if (event.type == CompanionVoiceEventType.error) _failed++;
-        if (event.type == CompanionVoiceEventType.done) _saidLines.add(_lineText[event.id] ?? '');
+      case VoiceEventType.done || VoiceEventType.stopped || VoiceEventType.error:
+        if (event.type == VoiceEventType.error) _failed++;
+        if (event.type == VoiceEventType.done) _saidLines.add(_lineText[event.id] ?? '');
         _open.remove(event.id);
         _release();
         if (_open.isEmpty) {
@@ -597,10 +597,10 @@ class SpeakerOut implements SpeechOut {
             _close(_failed == _said ? const SpeechOutFailed('voice') : const SpeechOutDone());
           }
         }
-      case CompanionVoiceEventType.range:
+      case VoiceEventType.range:
         // The phone's voice: a rough level while it speaks.
         if (!_events.isClosed) _events.add(SpeechOutLevel(0.4 + Random().nextDouble() * 0.4));
-      case CompanionVoiceEventType.fallback:
+      case VoiceEventType.fallback:
         break;
     }
   }
@@ -654,10 +654,10 @@ class SpeakerOut implements SpeechOut {
 
 /// A voice for [settings]: DeepSeek's streamed, anything else through [speaker].
 SpeechOut speechOutFor(
-  CompanionVoiceSettings settings, {
+  VoiceSettings settings, {
   required DeepSeekSpeechResolver deepseek,
   required SpeechAudio audio,
-  required CompanionSpeaker speaker,
+  required VoiceSpeaker speaker,
   bool call = false,
   bool levels = false,
   DeepSeekSpeechFailure Function()? gap,
@@ -665,13 +665,13 @@ SpeechOut speechOutFor(
   if (Platform.operatingSystem == 'ohos' && settings is OhosSpeechVoiceSettings) {
     return _OhosDeepSeekOut(deepseek, audio, voice: settings.voice, call: call, levels: levels, gap: gap);
   }
-  if (settings.source == CompanionVoiceSource.deepseek) {
+  if (settings.source == VoiceSource.deepseek) {
     if (Platform.operatingSystem == 'ohos') {
       return _OhosDeepSeekOut(deepseek, audio, voice: settings.deepseekVoice, call: call, levels: levels, gap: gap);
     }
     return DeepSeekOut(deepseek, audio, voice: settings.deepseekVoice, call: call, levels: levels, gap: gap);
   }
-  if (Platform.operatingSystem == 'ohos' && settings.source != CompanionVoiceSource.system) return _OhosUnavailableOut();
+  if (Platform.operatingSystem == 'ohos' && settings.source != VoiceSource.system) return _OhosUnavailableOut();
   speaker.settings = settings;
   if (Platform.operatingSystem == 'ohos') {
     final out = _OhosSystemOut(speaker, onPlaying: call ? (on) => unawaited(audio.playing(on)) : null);

@@ -1,6 +1,6 @@
 // The two ways to use the app, side by side — the native interface and the
 // official DSH Web in the app (网页模式). The choice is kept and the next
-// launch opens straight into it (lib/ui/web/mode_home.dart).
+// launch opens straight into it.
 //
 // Both modes share one idea of "where you are": the active host
 // (hosts_state.dart) and the current conversation (currentSessionProvider),

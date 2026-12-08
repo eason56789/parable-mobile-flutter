@@ -24,10 +24,10 @@ class ParableHostLink implements HostLink {
     required ParableTokenLoader loadToken,
     Stream<void>? kicks,
     Backoff? backoff,
-    this.retryFirstOpen = true,
-  }) : _config = config,
-       _loadToken = loadToken,
-       _backoff = backoff ?? Backoff() {
+    bool retryFirstOpen = true,
+  }) : this._(config, loadToken, kicks, backoff ?? Backoff(), retryFirstOpen);
+
+  ParableHostLink._(this._config, this._loadToken, Stream<void>? kicks, this._backoff, this.retryFirstOpen) {
     _kickSub = kicks?.listen((_) => kick());
   }
 
@@ -88,21 +88,13 @@ class ParableHostLink implements HostLink {
     final token = await _loadToken();
     if (_closed) throw StateError('link closed');
     if (token == null || token.isEmpty) {
-      _fail(
-        HostLinkError(
-          HostLinkErrorKind.authFailed,
-          '这个 Parable 还没有保存令牌',
-          retryable: false,
-        ),
-      );
+      _fail(HostLinkError(HostLinkErrorKind.authFailed, '这个 Parable 还没有保存令牌', retryable: false));
       throw StateError('no token');
     }
     try {
       final http = ParableHttp(baseUri: Uri.parse(_config.baseUrl), token: token);
       final carrier = ParableCarrier(http);
-      final client = await DshClient.connectCarrier(carrier).timeout(
-            const Duration(seconds: 20),
-          );
+      final client = await DshClient.connectCarrier(carrier).timeout(const Duration(seconds: 20));
       if (_closed) {
         await client.close();
         throw StateError('link closed');
@@ -126,21 +118,9 @@ class ParableHostLink implements HostLink {
       case DshConnectionState.reconnecting:
         _setStatus(HostLinkStatus(HostLinkPhase.reconnecting, attempt: _backoff.attempt + 1));
       case DshConnectionState.unauthorized:
-        _fail(
-          HostLinkError(
-            HostLinkErrorKind.authFailed,
-            '令牌被服务器拒绝了',
-            retryable: false,
-          ),
-        );
+        _fail(HostLinkError(HostLinkErrorKind.authFailed, '令牌被服务器拒绝了', retryable: false));
       case DshConnectionState.closed:
-        _fail(
-          HostLinkError(
-            HostLinkErrorKind.unavailable,
-            '与 Parable 的连接已关闭',
-            retryable: true,
-          ),
-        );
+        _fail(HostLinkError(HostLinkErrorKind.unavailable, '与 Parable 的连接已关闭', retryable: true));
       default:
         break;
     }
@@ -169,11 +149,7 @@ class ParableHostLink implements HostLink {
     if (_closed) return;
     final delay = _backoff.next();
     _setStatus(
-      HostLinkStatus(
-        HostLinkPhase.reconnecting,
-        attempt: _backoff.attempt,
-        nextRetryAt: DateTime.now().add(delay),
-      ),
+      HostLinkStatus(HostLinkPhase.reconnecting, attempt: _backoff.attempt, nextRetryAt: DateTime.now().add(delay)),
     );
     _retryTimer?.cancel();
     _retryTimer = Timer(delay, () {

@@ -7,7 +7,6 @@ import '../../state/engine_settings_state.dart';
 import '../../state/hosts_state.dart';
 import '../../state/plugin_load_status.dart';
 import '../common/list_page_row.dart';
-import '../onboarding/runtime_setup_page.dart' show showRuntimeLogSheet;
 import '../theme/app_icons.dart';
 import 'plugin_widgets.dart' show PluginLogBox;
 
@@ -86,15 +85,7 @@ class PluginLoadStatus extends ConsumerWidget {
             title: l10n.pluginsRefresh,
             onTap: () => ref.invalidate(pluginInventoryProvider),
           ),
-          if (local)
-            ListPageRow(
-              icon: AppIcons.terminal,
-              title: l10n.shellEngineLogs,
-              onTap: () {
-                if (ref.read(activeHostProvider).isLocal) showRuntimeLogSheet(context);
-              },
-            )
-          else
+          if (!local)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: Text(l10n.pluginsLoadRemoteLogs, style: Theme.of(context).textTheme.bodySmall),

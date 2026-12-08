@@ -24,7 +24,7 @@ class HostedLinksSettingsTile extends ConsumerWidget {
     return SettingsTile(
       icon: icon ? AppIcons.link : null,
       tint: tint,
-      spot: SettingsIndex.entry(SettingsPageId.sharedLinks),
+      spot: SettingsIndex.entry(SettingsPageId.privacy),
       value: count == 0 ? null : Text('$count', style: AppType.tabular(Theme.of(context).textTheme.bodyMedium!)),
       onTap: () => Navigator.of(context).push(HostedLinksPage.route()),
     );

@@ -11247,6 +11247,9 @@ class L10nZh extends L10n {
   String get hubGroupHelp => '帮助与关于';
 
   @override
+  String get hubGroupData => '数据与统计';
+
+  @override
   String get hubPersonalization => '个性化';
 
   @override
