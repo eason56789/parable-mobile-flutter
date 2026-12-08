@@ -12,7 +12,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../tool/import_graph.dart';
 
 const _allowed = {
-  'dev/pet_actions_probe_main.dart -> ui/chat/voice/voice_bridge.dart',
   'diagnostics/redact.dart -> ui/chat/secret_mask.dart',
   'links/app_links.dart -> ui/share_hosted/hosted_link_host.dart',
   'links/page_links.dart -> ui/features/feature_catalog.dart',
@@ -21,10 +20,6 @@ const _allowed = {
   'notify/chat_alerts.dart -> ui/chat/media/media_format.dart',
   'notify/chat_alerts.dart -> ui/chat/secret_mask.dart',
   'notify/chat_alerts.dart -> ui/chat/widgets/turn_failure_text.dart',
-  'pets/pet_overlay_bridge.dart -> ui/common/app_dialog.dart',
-  'pets/pet_signals.dart -> ui/chat/run_info.dart',
-  'pets/pet_voice_dialog.dart -> ui/chat/voice/voice_controller.dart',
-  'pets/pet_voice_dialog.dart -> ui/theme/app_icons.dart',
   'plugins/native/native_icons.dart -> ui/theme/app_icons.dart',
   'plugins/native/native_state.dart -> ui/chat/dsh_ui/dsh_ui_model.dart',
   'plugins/seams/adapters/cordis_adapter.dart -> ui/common/list_page_row.dart',
@@ -47,7 +42,6 @@ const _allowed = {
   'share_code/settings_sanitizer.dart -> ui/chat/secret_mask.dart',
   'state/access_state.dart -> ui/chat/voice/voice_bridge.dart',
   'state/appearance_state.dart -> ui/theme/accent.dart',
-  'state/bots_state.dart -> ui/chat/secret_mask.dart',
   'state/media_catalog.dart -> ui/chat/media/generate_header.dart',
   'state/media_generation.dart -> ui/chat/media/generate_header.dart',
   'state/media_settings.dart -> ui/chat/media/generate_header.dart',

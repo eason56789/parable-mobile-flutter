@@ -9,7 +9,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support.dart';
 
-const _i = AccessItem.values;
+/// 悬浮窗权限只服务于已删除的宠物浮窗：没有任何 feature 还会走到它，
+/// 所以这不是全覆盖。
+const _i = [
+  AccessItem.mic,
+  AccessItem.storage,
+  AccessItem.notifications,
+  AccessItem.battery,
+  AccessItem.vendorBackground,
+  AccessItem.autostart,
+  AccessItem.accessibility,
+  AccessItem.popup,
+];
 
 void main() {
   group('the makers\' switches', () {
