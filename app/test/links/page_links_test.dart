@@ -23,8 +23,8 @@ import '../phone/support.dart' show FixedActiveHost;
 void main() {
   group('pageLinkId', () {
     test('accepts exactly dshgo://open/<known page>', () {
-      expect(pageLinkId(Uri.parse('dshgo://open/engine')), 'engine');
-      expect(pageLinkId(Uri.parse('dshgo://open/engine/')), 'engine');
+      expect(pageLinkId(Uri.parse('dshgo://open/engine-settings')), 'engine-settings');
+      expect(pageLinkId(Uri.parse('dshgo://open/engine-settings/')), 'engine-settings');
       expect(pageLinkId(Uri.parse('DSHGO://OPEN/phone')), 'phone');
       expect(pageLinkId(Uri.parse('dshgo://open/appearance')), 'appearance');
     });
@@ -78,12 +78,14 @@ void main() {
   });
 
   test('every id the guide or a reply may already use still opens', () {
-    // The ids before the settings index (0.9.6): none may stop working.
+    // The ids that outlived the local-engine features. 酒馆/伙伴/宠物/论坛/
+    // 机器人 ids went with those features; carrying them would promise pages
+    // this build cannot open.
     const before = {
-      'schedules', 'permission', 'agent-presets', 'models', 'subagent-settings', 'agent-loop', //
-      'shell-settings', 'web-search', 'plugins', 'plugin-inventory', 'cordis', 'agent-team', 'forum', //
-      'community', 'ds-bot', 'notifications', 'workspaces', 'general', 'account', 'remote', 'phone', //
-      'engine', 'diagnostics', 'settings', 'appearance', 'pets', 'shared-links', 'engine-settings', //
+      'schedules', 'permission', 'agent-presets', 'subagent-settings', 'agent-loop',
+      'shell-settings', 'web-search', 'plugins', 'plugin-inventory', 'cordis', 'agent-team',
+      'notifications', 'workspaces', 'general', 'account', 'remote', 'phone',
+      'diagnostics', 'settings', 'appearance', 'engine-settings',
       'all-features', 'background',
     };
     expect(pageLinkIds, containsAll(before));
@@ -149,10 +151,10 @@ void main() {
 
     testWidgets('a known page opens over the home route with the open conversation', (tester) async {
       await pumpHome(tester);
-      expect(await router.open(Uri.parse('dshgo://open/engine')), isTrue);
+      expect(await router.open(Uri.parse('dshgo://open/engine-settings')), isTrue);
       await tester.pumpAndSettle();
-      expect(find.text('page engine'), findsOneWidget);
-      expect(opened, [('engine', 's1')]);
+      expect(find.text('page engine-settings'), findsOneWidget);
+      expect(opened, [('engine-settings', 's1')]);
     });
 
     testWidgets('an unknown page shows one line and opens nothing', (tester) async {
@@ -223,10 +225,10 @@ void main() {
 
     testWidgets('a link that arrives from outside opens the page too', (tester) async {
       await pumpHome(tester, session: null);
-      links.add(Uri.parse('dshgo://open/models'));
+      links.add(Uri.parse('dshgo://open/web-search'));
       await tester.pumpAndSettle();
-      expect(find.text('page models'), findsOneWidget);
-      expect(opened, [('models', null)]);
+      expect(find.text('page web-search'), findsOneWidget);
+      expect(opened, [('web-search', null)]);
     });
 
     testWidgets('a reply link goes through the router; other links are left alone', (tester) async {

@@ -19,3 +19,6 @@ app/.cxx/
 
 # JVM 堆转储（构建 OOM 时产生，不是源码）
 *.hprof
+
+# 黄金测试失败的产物（diff 图），不是源码
+app/test/**/failures/

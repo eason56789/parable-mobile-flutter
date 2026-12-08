@@ -29,7 +29,9 @@ const pageLinkHost = 'open';
 /// [FeatureItem.id]: each is a native page that needs no open conversation.
 /// Settings pages and rows answer through the settings index
 /// ([SettingsIndex.linkIds]).
-const catalogPageLinks = <String>{'schedules', 'cordis', 'agent-team', 'forum', 'community', 'ds-bot', 'workspaces'};
+// 只列这一版真的能打开的目录页。论坛/社区/DS Bot 随那些功能一起删了：
+// 留着 id 会让 `dshgo://open/forum` 解析成功却打不开（pageForId 返回 null）。
+const catalogPageLinks = <String>{'schedules', 'cordis', 'agent-team', 'workspaces'};
 
 /// Pages the entry point adds, by id: pages under ui/ that this file may not
 /// import itself (docs/architecture.md, 目录).
