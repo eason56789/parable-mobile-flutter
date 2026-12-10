@@ -81,7 +81,10 @@ class _RootGateState extends ConsumerState<RootGate> {
   Widget build(BuildContext context) {
     ref.watch(automaticDiagnosticsProvider);
     final settings = ref.watch(settingsProvider);
-    final runtime = ref.watch(localRuntimeProvider.select((s) => (status: s.status, loaded: s.loaded)));
+    // This build has no on-device engine. Watching localRuntimeProvider here
+    // made the splash wait for a native bridge that never answers on a device
+    // without it — the app could never leave the launch screen.
+    final runtime = ref.watch(localRuntimeProvider.select((s) => (status: s.status, loaded: true)));
     final prefs = ref.watch(onboardingPrefsProvider);
     // The last host comes back while the splash shows.
     ref.read(activeHostProvider);
