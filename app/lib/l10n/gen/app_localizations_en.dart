@@ -24307,6 +24307,25 @@ class L10nEn extends L10n {
   String get statePasteFailed => 'Couldn’t read clipboard. Retry or type it in.';
 
   @override
+  String get stateWorkspaceTileSubtitle => 'Directory for new chats';
+
+  @override
+  String get stateWorkspaceGateTitle => 'Where should this chat work?';
+
+  @override
+  String get stateWorkspaceGateBody =>
+      'No workspace is selected. Pick a folder to work in, or start in the host’s default directory.';
+
+  @override
+  String get stateWorkspaceGateChoose => 'Choose workspace';
+
+  @override
+  String get stateWorkspaceGateOutside => 'Work outside a project';
+
+  @override
+  String get stateWorkspaceGateOutsideHint => 'Use the host’s default directory';
+
+  @override
   String get systemActionsTitle => 'System actions';
 
   @override

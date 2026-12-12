@@ -23049,6 +23049,24 @@ class L10nZh extends L10n {
   String get statePasteFailed => '读不到剪贴板，请重试或手动输入';
 
   @override
+  String get stateWorkspaceTileSubtitle => '新会话的工作目录';
+
+  @override
+  String get stateWorkspaceGateTitle => '新会话工作在哪';
+
+  @override
+  String get stateWorkspaceGateBody => '还没有选择工作区。选一个文件夹作为新会话的工作目录，或直接在主机默认目录中开始。';
+
+  @override
+  String get stateWorkspaceGateChoose => '选择工作区';
+
+  @override
+  String get stateWorkspaceGateOutside => '不在项目中工作';
+
+  @override
+  String get stateWorkspaceGateOutsideHint => '使用主机默认目录';
+
+  @override
   String get systemActionsTitle => '系统操作';
 
   @override

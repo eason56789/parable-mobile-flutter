@@ -42351,6 +42351,42 @@ abstract class L10n {
   /// **'读不到剪贴板，请重试或手动输入'**
   String get statePasteFailed;
 
+  /// No description provided for @stateWorkspaceTileSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'新会话的工作目录'**
+  String get stateWorkspaceTileSubtitle;
+
+  /// No description provided for @stateWorkspaceGateTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'新会话工作在哪'**
+  String get stateWorkspaceGateTitle;
+
+  /// No description provided for @stateWorkspaceGateBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有选择工作区。选一个文件夹作为新会话的工作目录，或直接在主机默认目录中开始。'**
+  String get stateWorkspaceGateBody;
+
+  /// No description provided for @stateWorkspaceGateChoose.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择工作区'**
+  String get stateWorkspaceGateChoose;
+
+  /// No description provided for @stateWorkspaceGateOutside.
+  ///
+  /// In zh, this message translates to:
+  /// **'不在项目中工作'**
+  String get stateWorkspaceGateOutside;
+
+  /// No description provided for @stateWorkspaceGateOutsideHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用主机默认目录'**
+  String get stateWorkspaceGateOutsideHint;
+
   /// No description provided for @systemActionsTitle.
   ///
   /// In zh, this message translates to:

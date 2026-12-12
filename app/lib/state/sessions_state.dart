@@ -20,6 +20,64 @@ import 'workspaces_state.dart';
 /// Default working directory for sessions created on the phone.
 String get localWorkspaceDir => LocalPaths.workspace;
 
+/// 新建会话时没有选中工作区抛出的可恢复信号。UI（chat_screen）捕获后弹
+/// 「选择工作区 / 不在项目中工作」对话框，处理完再重试 create；不是错误，
+/// 不应该被当成创建失败写进聊天气泡。
+class WorkspaceRequiredException implements Exception {
+  const WorkspaceRequiredException();
+
+  @override
+  String toString() => 'WorkspaceRequiredException';
+}
+
+/// 「不在项目中工作」的确认：用户显式选择用主机默认目录开新会话后，
+/// 不再反复弹工作区门禁。按主机持久化，每个主机各记一次决定。
+class WorkspaceGateController extends Notifier<bool> {
+  static String keyFor(HostRef host) => 'workspace.gate.outside.${host.kind.name}.${host.id}';
+
+  late final Future<void> _loading;
+
+  @override
+  bool build() {
+    // watch 让切换主机时按新主机重新读取决定。
+    ref.watch(activeHostProvider);
+    _loading = _load();
+    return false;
+  }
+
+  /// 读取持久化决定后再放行；门禁检查等它，避免冷启动时误弹一次。
+  Future<bool> confirmed() async {
+    await _loading;
+    return state;
+  }
+
+  Future<void> _load() async {
+    final owner = ref;
+    final host = ref.read(activeHostProvider);
+    final key = keyFor(host);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (owner.mounted && ref.read(activeHostProvider) == host) {
+        state = prefs.getBool(key) ?? false;
+      }
+    } catch (_) {
+      // No preferences backend (tests): start with the gate on.
+    }
+  }
+
+  /// 用户选择「不在项目中工作」：记住这一主机上的决定并放行门禁。
+  Future<void> confirmOutside() async {
+    state = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(keyFor(ref.read(activeHostProvider)), true);
+    } catch (_) {}
+  }
+}
+
+/// 当前主机是否已确认「不在项目中工作」（新会话门禁的开关）。
+final workspaceGateProvider = NotifierProvider<WorkspaceGateController, bool>(WorkspaceGateController.new);
+
 class ArchiveCommitResult {
   const ArchiveCommitResult(this.archived, this.failed);
   final List<String> archived;
@@ -586,18 +644,30 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
   /// Creates a session in the workspace the drawer shows (else the default
   /// directory) and returns its id. [autoApprove] false keeps the host's
   /// permission preset even when 自动批准命令 is on (the companion's).
+  ///
+  /// 新会话门禁（仅 Parable）：没有任何已选工作区、且用户未确认
+  /// 「不在项目中工作」时，抛 [WorkspaceRequiredException] 让 UI 弹选择框
+  /// 再重试。本机/SSH 与续聊不走这里。
   Future<String> create({bool autoApprove = true}) async {
     final conn = ref.read(activeConnectionProvider).value;
     if (conn == null) throw StateError('not connected');
-    return createForConnection(conn, autoApprove: autoApprove, isCurrent: () => true);
+    return createForConnection(
+      conn,
+      autoApprove: autoApprove,
+      isCurrent: () => true,
+      requireWorkspace: true,
+    );
   }
 
   /// Creates for a captured connection. The caller retires its intent through
   /// [isCurrent]; waits and workspace fallback must not start a later write.
+  /// [requireWorkspace] 只对走聊天气泡的新会话为 true；预设/定时任务编辑器
+  /// 直接调本方法建会话，不该被门禁挡住（它们没有选择工作区的 UI）。
   Future<String> createForConnection(
     HostConnection conn, {
     required bool Function() isCurrent,
     bool autoApprove = true,
+    bool requireWorkspace = false,
   }) async {
     final owner = ref;
     void checkCurrent() {
@@ -616,6 +686,17 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
       final sameHost = identical(ref.read(activeConnectionProvider).value?.client, conn.client);
       if (sameHost) workspaceId = _recentForNewChat(conn, ref.read(workspacesProvider), state.value)?.workspaceId;
     }
+    // 开会话前门禁（仅 Parable）：没有任何已选工作区（含主机回退）且用户
+    // 未显式选择「不在项目中工作」时，拦住创建，把决定权交回 UI。本机和
+    // SSH 主机照旧用默认目录，不受影响；续聊不走 create。
+    if (requireWorkspace &&
+        conn.kind == HostKind.parable &&
+        workspaceId == null &&
+        !await ref.read(workspaceGateProvider.notifier).confirmed()) {
+      checkCurrent();
+      throw const WorkspaceRequiredException();
+    }
+    checkCurrent();
     final created = await createSessionInWorkspace(
       conn.client,
       workspaceId,

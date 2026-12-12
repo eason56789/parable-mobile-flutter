@@ -22,6 +22,7 @@ import '../../state/settings_state.dart';
 import '../../state/system_actions_state.dart';
 import '../../state/ui_mode_state.dart';
 import '../../state/update_state.dart';
+import '../../state/workspaces_state.dart' show workspacePrefsProvider;
 import '../account/account_page.dart';
 import '../account/account_widgets.dart';
 import '../chat/balance_widgets.dart' show formatMoney;
@@ -49,6 +50,7 @@ import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import '../update/update_tiles.dart' show UpdateBadge;
+import '../workspace/workspaces_page.dart' show WorkspacesPage;
 import 'about_page.dart';
 import 'appearance/appearance_page.dart';
 import 'background_guide_page.dart';
@@ -228,6 +230,16 @@ class SettingsScreen extends ConsumerWidget {
               value: text(permission?.$1, color: permission?.$2 == true ? colors.warning : null),
               onTap: () => _push(context, PermissionPage(sessionId: ref.read(currentSessionProvider))),
             ),
+            // 工作区（新会话的目录）：复用工作区管理页，Parable 连接也能浏览
+            // 远端目录（parable_client 已支持 canBrowseDirectories）。
+            SettingsTile(
+              icon: AppIcons.workspace,
+              tint: SettingsHues.ai,
+              title: l10n.remoteWorkspace,
+              subtitle: l10n.stateWorkspaceTileSubtitle,
+              value: text(_workspaceValue(ref)),
+              onTap: () => _push(context, const WorkspacesPage()),
+            ),
             SettingsTile(
               icon: AppIcons.profile,
               tint: SettingsHues.ai,
@@ -357,6 +369,15 @@ class SettingsScreen extends ConsumerWidget {
         const Positioned(left: 0, top: 0, child: SeatProbe()),
       ],
     );
+  }
+
+  /// 工作区 tile 的当前值：已选工作区的标题。Parable 没有工作区注册表，
+  /// 选中的是路径本身，所以直接显示路径的最后一段。
+  String? _workspaceValue(WidgetRef ref) {
+    final selected = ref.watch(workspacePrefsProvider.select((p) => p.selected));
+    if (selected == null || selected.isEmpty) return null;
+    final parts = selected.split(RegExp(r'[\\/]')).where((s) => s.isNotEmpty).toList();
+    return parts.isEmpty ? selected : parts.last;
   }
 
   /// 权限's value: the default for new conversations, and whether it is one

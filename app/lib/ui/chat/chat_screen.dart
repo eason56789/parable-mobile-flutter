@@ -64,6 +64,7 @@ import '../../state/voice_model_state.dart';
 import '../../state/voice_settings.dart';
 import '../../state/workspaces_state.dart' show selectedWorkspaceProvider, workspaceTitle;
 import '../../usage/usage_stats.dart';
+import '../common/app_dialog.dart';
 import '../common/app_sheet.dart';
 import '../common/brief_notice.dart';
 import '../common/fluid_bits.dart';
@@ -86,6 +87,7 @@ import '../shell/drawer/folder_sheets.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import '../wallpaper/wallpaper_backdrop.dart';
+import '../workspace/workspace_actions.dart' show addWorkspace;
 import '../workspace/workspace_switcher.dart' show showWorkspaceSheet;
 import '../workspace/workspaces_page.dart';
 import 'balance_widgets.dart';
@@ -154,6 +156,9 @@ String? _streamingText(ChatState s) => switch (s.items.lastOrNull) {
   }
   return (started, done, failed);
 }
+
+/// 工作区门禁对话框的两个决定。
+enum _WorkspaceGateAction { choose, outside }
 
 /// 聊天页:玻璃顶栏 + 消息列表 + 玻璃输入条。
 ///
@@ -612,6 +617,58 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     super.dispose();
   }
 
+  /// 新建会话的门禁处理：正常直接 create；若抛 [WorkspaceRequiredException]
+  /// （没选工作区也没确认「不在项目中」），弹选择框，按用户决定设置状态后再
+  /// 重试。最多重试一次，避免对话框反复出现。
+  Future<String> _createWithWorkspaceGate({required bool Function() isCurrent}) async {
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await ref.read(sessionsProvider.notifier).create();
+      } on WorkspaceRequiredException {
+        if (!isCurrent() || !mounted) throw const DshClosedException('screen went away during workspace gate');
+        final resolved = await _showWorkspaceGateDialog();
+        if (!isCurrent() || !mounted) throw const DshClosedException('screen went away during workspace gate');
+        if (!resolved) rethrow; // 用户取消：按创建失败处理，不弹第二次。
+      }
+    }
+    // 走到这里说明重试仍被门禁拦下（极少见，例如两次之间工作区被移除）。
+    throw const WorkspaceRequiredException();
+  }
+
+  /// 门禁对话框：选工作区（打开目录选择器并设为工作区）/ 不在项目中工作
+  /// （记住决定）。返回 true 表示可以重试 create。
+  Future<bool> _showWorkspaceGateDialog() async {
+    final l10n = context.l10n;
+    final action = await showAppDialog<_WorkspaceGateAction>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(l10n.stateWorkspaceGateTitle),
+        content: Text(l10n.stateWorkspaceGateBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, _WorkspaceGateAction.outside),
+            child: Text(l10n.stateWorkspaceGateOutside),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, _WorkspaceGateAction.choose),
+            child: Text(l10n.stateWorkspaceGateChoose),
+          ),
+        ],
+      ),
+    );
+    if (action == null || !mounted) return false;
+    switch (action) {
+      case _WorkspaceGateAction.outside:
+        await ref.read(workspaceGateProvider.notifier).confirmOutside();
+        return true;
+      case _WorkspaceGateAction.choose:
+        // 复用目录选择器：把选中的远端目录注册为工作区并选中它，
+        // 下一次 create 的 workspaceForNewSession 就会拿到它。
+        final workspace = await addWorkspace(context);
+        return workspace != null;
+    }
+  }
+
   /// The open session, or a new one (create → select → apply the model picked
   /// on the new-chat screen). Null when it could not be created.
   /// [onCreated]: the session this call made, once it is selected, even when its
@@ -640,7 +697,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     try {
       final String sessionId;
       try {
-        sessionId = await ref.read(sessionsProvider.notifier).create();
+        sessionId = await _createWithWorkspaceGate(isCurrent: ownsCreation);
       } catch (e) {
         if (ownsCreation()) {
           setState(() => _localError = chatErrorText(e, action: appL10n.chatCreateFailed));
