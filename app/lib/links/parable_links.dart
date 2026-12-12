@@ -32,12 +32,17 @@ class ParablePairingLink {
     required this.port,
     required this.token,
     this.name,
+    this.url,
   });
 
   final String host;
   final int port;
   final String token;
   final String? name;
+
+  /// 可选的完整连接地址（如 OpenTunnel 的 https://xxx.opentunnel.xyz）。
+  /// 有它时优先于 host/port —— 隧道地址带 https 和域名，塞不进 host。
+  final String? url;
 
   /// Parses `parable://connect?host=…&port=…&token=…&name=…`.
   ///
@@ -50,11 +55,14 @@ class ParablePairingLink {
     if (host == null || host.isEmpty || token == null || token.isEmpty) return null;
     final port = int.tryParse(uri.queryParameters['port'] ?? '') ?? 7788;
     final name = uri.queryParameters['name'];
+    final rawUrl = uri.queryParameters['url'];
+    final url = rawUrl == null || rawUrl.isEmpty ? null : rawUrl;
     return ParablePairingLink(
       host: host,
       port: port,
       token: token,
       name: name == null || name.isEmpty ? null : name,
+      url: url,
     );
   }
 }
@@ -82,6 +90,7 @@ VoidCallback registerParableLinks(LinkRouter router, ProviderContainer container
       host: link.host,
       port: link.port,
       workspace: existing?.workspace,
+      baseUrlOverride: link.url ?? existing?.baseUrlOverride,
     );
     await hosts.save(config, token: link.token);
     // Connect to it right away: the person scanned the code to get here.

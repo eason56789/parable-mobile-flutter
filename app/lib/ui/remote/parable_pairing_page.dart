@@ -39,6 +39,7 @@ class _ParablePairingPageState extends ConsumerState<ParablePairingPage> {
       host: link.host,
       port: link.port,
       workspace: existing?.workspace,
+      baseUrlOverride: link.url ?? existing?.baseUrlOverride,
     );
     await hosts.save(config, token: link.token);
     if (!mounted) return;

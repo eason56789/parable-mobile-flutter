@@ -14,6 +14,7 @@ class ParableHostConfig {
     required this.host,
     required this.port,
     this.workspace,
+    this.baseUrlOverride,
   });
 
   /// Stable id (`parable-<hex>`); also the secret-store namespace.
@@ -31,11 +32,15 @@ class ParableHostConfig {
   /// Default working directory for new conversations (null: the server's own).
   final String? workspace;
 
+  /// 完整连接地址（OpenTunnel 的 https://…）。有它时优先于 host/port：
+  /// 隧道地址带 https 与域名，塞不进 host 字段。
+  final String? baseUrlOverride;
+
   /// The base URL the client talks to.
-  String get baseUrl => 'http://$host:$port';
+  String get baseUrl => baseUrlOverride ?? 'http://$host:$port';
 
   /// Fields that require a new connection when they change.
-  String get connectionKey => '$host\u0000$port';
+  String get connectionKey => baseUrlOverride ?? '$host\u0000$port';
 
   ParableHostConfig copyWith({
     String? name,
@@ -43,6 +48,7 @@ class ParableHostConfig {
     int? port,
     String? workspace,
     bool clearWorkspace = false,
+    String? baseUrlOverride,
   }) {
     return ParableHostConfig(
       id: id,
@@ -50,6 +56,7 @@ class ParableHostConfig {
       host: host ?? this.host,
       port: port ?? this.port,
       workspace: clearWorkspace ? null : (workspace ?? this.workspace),
+      baseUrlOverride: baseUrlOverride ?? this.baseUrlOverride,
     );
   }
 
@@ -59,6 +66,7 @@ class ParableHostConfig {
     'host': host,
     'port': port,
     if (workspace != null) 'workspace': workspace,
+    if (baseUrlOverride != null) 'baseUrlOverride': baseUrlOverride,
   };
 
   static ParableHostConfig? fromJson(Object? json) {
@@ -73,6 +81,7 @@ class ParableHostConfig {
       host: host,
       port: port is num ? port.toInt() : 7788,
       workspace: json['workspace'] is String ? json['workspace'] as String : null,
+      baseUrlOverride: json['baseUrlOverride'] is String ? json['baseUrlOverride'] as String : null,
     );
   }
 
