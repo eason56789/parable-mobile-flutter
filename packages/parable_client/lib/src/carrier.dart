@@ -73,10 +73,25 @@ class ParableCarrier extends DshCarrier {
   /// The session each prompt went to, by request id.
   final Map<String, String> _sessionsByRequest = {};
 
+  /// The Parable host serves the in-app directory browser through the REST
+  /// `/api/fs/browse*` endpoints, so `dsh_client` must report the picker as
+  /// available (it gates the whole UI on `canBrowseDirectories`). Creation
+  /// stays unavailable: choosing a workspace only walks existing folders.
+  @override
+  bool allowsEndpoint(String endpoint) => switch (endpoint) {
+    'directoryPicker/list' => true,
+    'directoryPicker/createDirectory' => false,
+    _ => super.allowsEndpoint(endpoint),
+  };
+
   @override
   Future<RpcResult> call(String endpoint, Map<String, Object?> args, {Duration? timeout}) async {
     final request = args['request'];
-    final body = request is Map ? Map<String, Object?>.from(request) : <String, Object?>{};
+    // `directoryPicker/list` sends its path at the top level (not wrapped in
+    // `request` like the other commands), so keep the whole arg map for it.
+    final body = request is Map
+        ? Map<String, Object?>.from(request)
+        : Map<String, Object?>.from(args);
     try {
       final value = await _dispatch(endpoint, body);
       return RpcOk(value);
@@ -105,8 +120,12 @@ class ParableCarrier extends DshCarrier {
           ],
         };
       case 'session/create':
+        // Parable 用 config.workspace（一个绝对路径）作为新会话目录。
+        // DSH 那边既可传 cwd（纯目录），也可传 workspaceId——手机端把
+        // Parable 的工作区 id 直接记成路径，所以两者都映射成 workspace。
+        final workspace = body['cwd'] ?? body['workspaceId'];
         final created = await http.postJson('/api/session/new', {
-          if (body['cwd'] != null) 'workspace': body['cwd'],
+          if (workspace != null) 'workspace': workspace,
         });
         // 服务端返回 {"session": {id, title, ...}}。读 created['id'] 会拿到
         // 空串，app 就会拿一个空 sessionId 去开 follow 流：SSE 上用户消息
@@ -227,6 +246,31 @@ class ParableCarrier extends DshCarrier {
         return {};
       case 'session/attachment':
         return {};
+      // 目录选择器（设置 → 工作区、抽屉切换工作区）：DSH 的
+      // `directoryPicker/list` ↔ Parable 的 `/api/fs/browse*`。响应严格按
+      // dsh_client 的 DirectoryLevel.fromJson 结构翻译：path/home/crumbs/
+      // entries/truncated，条目只要 {name, path, hidden}。
+      case 'directoryPicker/list':
+        return await _browseDirectory(_str(body['path']));
+      case 'directoryPicker/createDirectory':
+        // 选工作区只需浏览已有目录，不需要新建文件夹；保持为空操作，
+        // 让 canCreateDirectories 判定为 false（UI 不显示「新建文件夹」）。
+        return '';
+      // 选择工作区（设置 / 门禁对话框）：Parable 没有工作区注册表，
+      // 只有一个持久化的 config.workspace。把路径直接当工作区 id 返回，
+      // 这样 session/create 收到 workspaceId 后仍映射成 config 的 workspace。
+      case 'workspace/create':
+        final path = _str(body['path']);
+        await http.patchJson('/api/config', {'workspace': path});
+        return {
+          'workspace': {
+            'workspaceId': path,
+            'path': path,
+            'title': path.split(RegExp(r'[\\/]')).where((s) => s.isNotEmpty).lastOrNull ?? path,
+            'sessionIds': <String>[],
+          },
+          'created': true,
+        };
       case 'workspace/archiveSession':
         final id = _str(body['sessionId']);
         await http.postJson('/api/sessions/$id/archive', const {});
@@ -301,6 +345,65 @@ class ParableCarrier extends DshCarrier {
   }
 
   static String _str(Object? value) => value is String ? value : '';
+
+  /// 一次目录浏览：`path` 为空/「~」用 roots 接口拿到 home 与盘符快捷入口，
+  /// 其余走 `/api/fs/browse`。把 Parable 的 {current, entries} 翻成 dsh_client
+  /// 的 DirectoryLevel（{path, home, crumbs, entries, truncated}）。
+  Future<Map<String, Object?>> _browseDirectory(String path) async {
+    if (path.isEmpty || path == '~') {
+      final rootsData = await http.getJson('/api/fs/browse/roots');
+      final roots = rootsData['roots'] is Map ? rootsData['roots'] as Map : const <Object?, Object?>{};
+      final home = _str(roots['home']);
+      // 首页（path 空）：dsh_client 的 DirectoryLevel 没有独立的
+      // locations/shortcuts 概念，所以把 roots 的盘符/根目录作为普通目录条目返回；
+      // 同时用 browse 拿到 home 下的真实子目录，方便直接进入主目录。
+      final shortcuts = roots['roots'];
+      final homeListing = await http.getJson('/api/fs/browse', query: {'path': '~'});
+      return directoryLevelFromBrowse(homeListing, home: home, shortcuts: shortcuts);
+    }
+
+    final browsed = await http.getJson('/api/fs/browse', query: {'path': path});
+    // 服务端只给当前层和子目录，没有祖先链；DirectoryLevel 的 home 用当前
+    // 目录占位，crumbs 只放自己（「返回」靠 picker 自己的历史栈）。
+    return directoryLevelFromBrowse(browsed, home: null);
+  }
+
+  /// 把 Parable 的 `{"current","entries":[{"path","name","is_dir","size"}]}`
+  /// 翻成 dsh_client `DirectoryLevel.fromJson` 认识的字段。只收录目录条目
+  /// （is_dir），隐藏文件一律可见（Parable 不返回 hidden 标记）。[home] 为空
+  /// 时退回当前目录。[shortcuts] 是 roots 接口给的额外快捷入口（盘符/根）。
+  static Map<String, Object?> directoryLevelFromBrowse(
+    Map<String, Object?> browsed, {
+    String? home,
+    Object? shortcuts,
+  }) {
+    final current = _str(browsed['current']);
+    final entries = <Map<String, Object?>>[];
+    final seen = <String>{};
+    void add(Map raw) {
+      final childPath = _str(raw['path']);
+      // 当前目录自己（home 快捷入口）不必再当成子目录显示。
+      if (childPath.isEmpty || childPath == current || !seen.add(childPath)) return;
+      entries.add({
+        'name': _str(raw['name']).isEmpty ? childPath : _str(raw['name']),
+        'path': childPath,
+        'hidden': false,
+      });
+    }
+
+    if (shortcuts is List) for (final raw in shortcuts) if (raw is Map) add(raw);
+    final children = browsed['entries'];
+    if (children is List) for (final raw in children) if (raw is Map && raw['is_dir'] == true) add(raw);
+    return {
+      'path': current,
+      'home': _str(home).isEmpty ? current : home,
+      'crumbs': [
+        {'name': current, 'path': current, 'hidden': false},
+      ],
+      'entries': entries,
+      'truncated': false,
+    };
+  }
 
   static String _mode(Object? value) {
     final mode = _str(value);
